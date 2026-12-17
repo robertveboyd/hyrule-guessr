@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 
-import { LobbyShell, StatusLine, lobbyCtaClassName } from "@/components/lobby/lobby-shell";
+import { AccountMenu } from "@/components/lobby/account-menu";
+import { StatusLine } from "@/components/lobby/lobby-shell";
 import { Button } from "@/components/ui/button";
 import { RoundTimer } from "@/components/practice/round-timer";
 import { LOBBY_EXPIRY_LABEL, openSeatInviteHint } from "@/lib/match/copy";
@@ -16,35 +17,100 @@ type SeatView = {
   invite: MatchLobbyDto["invites"][number] | null;
 };
 
-const seatRowClassName =
-  "grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3";
+function VersusFrame({
+  expiry,
+  children,
+  footer,
+}: {
+  expiry?: ReactNode;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <div className="relative flex min-h-svh flex-1 flex-col px-4 pt-16 pb-20 sm:px-6">
+      <AccountMenu />
+      <h1 className="text-center font-heading text-4xl sm:text-5xl">Versus</h1>
+      <div className="mt-2 flex h-8 items-center justify-center gap-2 text-xs tracking-[0.14em] text-muted-foreground uppercase">
+        {expiry}
+      </div>
+      <div className="relative mx-auto mt-4 flex h-[22rem] w-full max-w-lg flex-row gap-3 sm:h-[26rem]">
+        {children}
+        <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber/50 bg-slate/85 font-heading text-lg text-amber shadow-[0_8px_30px_rgb(0_0_0_/_.5)] sm:size-16 sm:text-xl">
+          VS
+        </div>
+      </div>
+      <div className="mx-auto flex w-full max-w-lg flex-col items-center">{footer}</div>
+    </div>
+  );
+}
+
+function SeatPanel({
+  tone,
+  you = false,
+  pending = false,
+  children,
+}: {
+  tone: "p1" | "p2";
+  you?: boolean;
+  pending?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-[0_12px_40px_rgb(0_0_0_/_.35)]",
+        tone === "p1"
+          ? you
+            ? "border-p1"
+            : "border-p1/45"
+          : you
+            ? "border-amber"
+            : "border-amber/45",
+      )}
+    >
+      <img
+        src="/cover.avif"
+        alt=""
+        className={cn(
+          "pointer-events-none absolute inset-0 size-full object-cover",
+          tone === "p1" ? "object-[22%_40%]" : "object-[84%_40%]",
+        )}
+      />
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate via-slate/50 to-slate/10"
+        aria-hidden
+      />
+      <div className="relative mt-auto px-3 pt-16 pb-4 sm:px-5 sm:pb-5">{children}</div>
+      {pending ? (
+        <div className="absolute inset-0 z-20 flex items-center justify-center" role="status">
+          <Loader2 className="size-6 animate-spin text-amber" aria-hidden />
+          <span className="sr-only">Working</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function MatchLobbyLoading() {
   return (
-    <LobbyShell title="Versus" pinned>
-      <div className="flex w-full max-w-2xl flex-col items-center gap-4">
-        <div className={cn(seatRowClassName, "h-36")} aria-hidden>
-          <div className="rounded-md border border-border/40" />
-          <div className="w-16" />
-          <div className="rounded-md border border-border/40" />
-        </div>
-        <div className="h-8 w-full max-w-lg" aria-hidden />
-        <div className="flex flex-col items-center gap-2">
+    <VersusFrame
+      footer={
+        <>
+          <div className="mt-4 h-11 w-full" />
           <StatusLine />
-          <div
-            className={cn(
-              "flex h-8 items-center justify-center",
-              lobbyCtaClassName,
-            )}
-            role="status"
-          >
-            <Loader2 className="size-5 animate-spin text-amber" aria-hidden />
-            <span className="sr-only">Loading</span>
+          <div className="mt-2 flex w-full flex-col items-center gap-2">
+            <div className="flex h-12 w-full items-center justify-center" role="status">
+              <Loader2 className="size-5 animate-spin text-amber" aria-hidden />
+              <span className="sr-only">Loading</span>
+            </div>
+            <div className="h-5" />
           </div>
-          <div className="h-5" aria-hidden />
-        </div>
-      </div>
-    </LobbyShell>
+        </>
+      }
+    >
+      <SeatPanel tone="p1" />
+      <SeatPanel tone="p2" />
+    </VersusFrame>
   );
 }
 
@@ -136,155 +202,157 @@ export function MatchLobby({
     return pending && active === key;
   }
 
+  const showPrimary =
+    invitee ||
+    Boolean(!invitee && unavailable && onRetry) ||
+    (isHost && lobby.status === "lobby" && !(unavailable && onRetry));
+  const hostNote =
+    lobby.hostRole === "observer"
+      ? isHost
+        ? "You're hosting — you won't guess."
+        : "The host is watching this match."
+      : null;
+
   return (
-    <LobbyShell title="Versus" pinned>
-      <div className="flex w-full max-w-2xl flex-col items-center gap-4">
-        {lobby.hostRole === "observer" ? (
-          <p className="h-5 text-center text-sm text-muted-foreground">
-            {isHost
-              ? "You're hosting — you won't guess."
-              : "The host is watching this match."}
-          </p>
-        ) : null}
-
-        <div className={cn(seatRowClassName, "relative z-10")}>
-          {cards[0] ? (
-            <SeatCard
-              card={cards[0]}
-              you={
-                cards[0].seat.userId === userId ||
-                Boolean(invitee && cards[0].invite?.userId === userId)
-              }
-              tone="p1"
-              inviteable={inviteable}
-              showInvite={hostCanInvite(isHost, invitee, cards[0])}
-              invitePending={busy("invite")}
-              remove={seatRemove(isHost, invitee, lobby.hostUserId, cards[0])}
-              removePending={busy(
-                `remove:${cards[0].seat.userId ?? cards[0].invite?.userId ?? ""}`,
-              )}
-              onInvite={(friendId) =>
-                run("invite", () => onInvite(friendId))
-              }
-              onRemove={(targetUserId) =>
-                run(`remove:${targetUserId}`, () => onRemove(targetUserId))
-              }
-            />
-          ) : null}
-          <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 px-1">
-            <span className="font-heading text-sm text-amber">VS</span>
-            <p className="text-[0.65rem] leading-none uppercase tracking-[0.14em] text-muted-foreground">
-              {LOBBY_EXPIRY_LABEL}
-            </p>
-            <RoundTimer
-              endsAt={lobby.lobbyExpiresAt}
-              dangerBelowMs={60_000}
-              className="text-xs"
-            />
-          </div>
-          {cards[1] ? (
-            <SeatCard
-              card={cards[1]}
-              you={
-                cards[1].seat.userId === userId ||
-                Boolean(invitee && cards[1].invite?.userId === userId)
-              }
-              tone="p2"
-              inviteable={inviteable}
-              showInvite={hostCanInvite(isHost, invitee, cards[1])}
-              invitePending={busy("invite")}
-              remove={seatRemove(isHost, invitee, lobby.hostUserId, cards[1])}
-              removePending={busy(
-                `remove:${cards[1].seat.userId ?? cards[1].invite?.userId ?? ""}`,
-              )}
-              onInvite={(friendId) =>
-                run("invite", () => onInvite(friendId))
-              }
-              onRemove={(targetUserId) =>
-                run(`remove:${targetUserId}`, () => onRemove(targetUserId))
-              }
-            />
-          ) : null}
-        </div>
-
-        <WatchRow
-          isHost={isHost}
-          invitee={invitee}
-          youRole={lobby.youRole}
-          watchers={watchers}
-          watchInviteable={watchInviteable}
-          inviteableCount={inviteable.length}
-          someoneBusy={inviteable.some((friend) => friend.online && friend.busy)}
-          pending={busy("watch")}
-          removePending={(userId) => busy(`remove:${userId}`)}
-          onInvite={(friendId) => run("watch", () => onInviteWatch(friendId))}
-          onRemove={(userId) => run(`remove:${userId}`, () => onRemove(userId))}
-        />
-
-        <div className="flex flex-col items-center gap-2">
+    <VersusFrame
+      expiry={
+        <>
+          <span>{LOBBY_EXPIRY_LABEL}</span>
+          <RoundTimer
+            endsAt={lobby.lobbyExpiresAt}
+            dangerBelowMs={60_000}
+            className="text-sm tracking-normal"
+          />
+        </>
+      }
+      footer={
+        <>
+          <WatchRow
+            isHost={isHost}
+            invitee={invitee}
+            youRole={lobby.youRole}
+            watchers={watchers}
+            watchInviteable={watchInviteable}
+            inviteableCount={inviteable.length}
+            someoneBusy={inviteable.some((friend) => friend.online && friend.busy)}
+            pending={busy("watch")}
+            removePending={(watcherId) => busy(`remove:${watcherId}`)}
+            onInvite={(friendId) => run("watch", () => onInviteWatch(friendId))}
+            onRemove={(watcherId) =>
+              run(`remove:${watcherId}`, () => onRemove(watcherId))
+            }
+          />
           <StatusLine tone={message || unavailable ? "danger" : "muted"}>
             {message
               ? message
               : unavailable
                 ? matchErrorMessage("unavailable")
-                : null}
+                : hostNote}
           </StatusLine>
+          <div className="mt-2 flex w-full flex-col items-center gap-2">
+            {invitee ? (
+              <Button
+                type="button"
+                className="h-12 w-full text-base"
+                disabled={busy("accept")}
+                onClick={() => run("accept", onAccept)}
+              >
+                Accept
+              </Button>
+            ) : null}
 
-          {invitee ? (
-            <Button
-              type="button"
-              className={lobbyCtaClassName}
-              disabled={busy("accept")}
-              onClick={() => run("accept", onAccept)}
-            >
-              Accept
-            </Button>
-          ) : null}
+            {!invitee && unavailable && onRetry ? (
+              <Button
+                type="button"
+                className="h-12 w-full text-base"
+                disabled={busy("retry")}
+                onClick={() => run("retry", onRetry)}
+              >
+                Retry
+              </Button>
+            ) : null}
 
-          {!invitee && unavailable && onRetry ? (
-            <Button
-              type="button"
-              className={lobbyCtaClassName}
-              disabled={busy("retry")}
-              onClick={() => run("retry", onRetry)}
-            >
-              Retry
-            </Button>
-          ) : null}
+            {isHost && lobby.status === "lobby" && !(unavailable && onRetry) ? (
+              <Button
+                type="button"
+                className="h-12 w-full text-base"
+                disabled={busy("start") || !lobby.canStart || unavailable}
+                onClick={() => run("start", onStart)}
+              >
+                Start
+              </Button>
+            ) : null}
 
-          {isHost && lobby.status === "lobby" && !(unavailable && onRetry) ? (
-            <Button
-              type="button"
-              className={lobbyCtaClassName}
-              disabled={busy("start") || !lobby.canStart || unavailable}
-              onClick={() => run("start", onStart)}
-            >
-              Start
-            </Button>
-          ) : null}
+            {showPrimary ? null : <div className="h-12 w-full" aria-hidden />}
 
-          {invitee ? (
-            <button
-              type="button"
-              className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground disabled:opacity-50"
-              disabled={busy("decline")}
-              onClick={() => run("decline", onDecline)}
-            >
-              Decline
-            </button>
-          ) : canLeave ? (
-            <button
-              type="button"
-              className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground disabled:opacity-50"
-              disabled={busy("leave")}
-              onClick={() => run("leave", onLeave)}
-            >
-              Leave lobby
-            </button>
-          ) : null}
-        </div>
-      </div>
-    </LobbyShell>
+            {invitee ? (
+              <button
+                type="button"
+                className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                disabled={busy("decline")}
+                onClick={() => run("decline", onDecline)}
+              >
+                Decline
+              </button>
+            ) : canLeave ? (
+              <button
+                type="button"
+                className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+                disabled={busy("leave")}
+                onClick={() => run("leave", onLeave)}
+              >
+                Leave lobby
+              </button>
+            ) : (
+              <div className="h-5" aria-hidden />
+            )}
+          </div>
+        </>
+      }
+    >
+      {cards[0] ? (
+        <SeatCard
+          card={cards[0]}
+          you={
+            cards[0].seat.userId === userId ||
+            Boolean(invitee && cards[0].invite?.userId === userId)
+          }
+          tone="p1"
+          inviteable={inviteable}
+          showInvite={hostCanInvite(isHost, invitee, cards[0])}
+          invitePending={busy("invite")}
+          remove={seatRemove(isHost, invitee, lobby.hostUserId, cards[0])}
+          removePending={busy(
+            `remove:${cards[0].seat.userId ?? cards[0].invite?.userId ?? ""}`,
+          )}
+          onInvite={(friendId) => run("invite", () => onInvite(friendId))}
+          onRemove={(targetUserId) =>
+            run(`remove:${targetUserId}`, () => onRemove(targetUserId))
+          }
+        />
+      ) : null}
+      {cards[1] ? (
+        <SeatCard
+          card={cards[1]}
+          you={
+            cards[1].seat.userId === userId ||
+            Boolean(invitee && cards[1].invite?.userId === userId)
+          }
+          tone="p2"
+          inviteable={inviteable}
+          showInvite={hostCanInvite(isHost, invitee, cards[1])}
+          invitePending={busy("invite")}
+          remove={seatRemove(isHost, invitee, lobby.hostUserId, cards[1])}
+          removePending={busy(
+            `remove:${cards[1].seat.userId ?? cards[1].invite?.userId ?? ""}`,
+          )}
+          onInvite={(friendId) => run("invite", () => onInvite(friendId))}
+          onRemove={(targetUserId) =>
+            run(`remove:${targetUserId}`, () => onRemove(targetUserId))
+          }
+        />
+      ) : null}
+    </VersusFrame>
   );
 }
 
@@ -355,32 +423,37 @@ function WatchRow({
         ? "Invite an observer"
         : "No one watching";
 
+  const plateClassName =
+    "flex h-11 w-full items-center justify-center rounded-xl border border-amber/40 bg-hud px-4 text-sm";
+
   return (
-    <div
-      ref={rootRef}
-      className="relative flex h-8 w-full max-w-lg items-center justify-center text-sm"
-    >
+    <div ref={rootRef} className="relative mt-4 w-full">
       {youRole === "spectator" ? (
-        <span className="truncate text-muted-foreground">
-          You'll watch this match
-        </span>
+        <div className={cn(plateClassName, "text-muted-foreground")}>
+          <span className="truncate">You'll watch this match</span>
+        </div>
       ) : canOpen ? (
         <button
           type="button"
-          className="max-w-full truncate text-muted-foreground hover:text-foreground"
+          className={cn(
+            plateClassName,
+            "text-foreground hover:border-amber",
+          )}
           aria-expanded={open}
           aria-haspopup="menu"
           onClick={() => setOpen((value) => !value)}
         >
-          {label}
+          <span className="truncate">{label}</span>
         </button>
       ) : (
-        <span className="text-muted-foreground">{label}</span>
+        <div className={cn(plateClassName, "text-muted-foreground")}>
+          <span className="truncate">{label}</span>
+        </div>
       )}
       {open && canOpen ? (
         <div
           role="menu"
-          className="absolute top-full left-1/2 z-30 mt-1 max-h-44 w-56 -translate-x-1/2 overflow-y-auto rounded-md border border-border bg-hud py-1 shadow-md"
+          className="absolute top-full right-0 left-0 z-30 mt-1 max-h-44 overflow-y-auto rounded-xl border border-amber/40 bg-hud py-1 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]"
         >
           {canAdd
             ? watchInviteable.map((friend) => (
@@ -474,60 +547,108 @@ function SeatCard({
         onlineBusy: inviteable.some((friend) => friend.online && friend.busy),
       })
     : null;
-  const title = you ? "You" : (card.seat.username ?? card.invite?.username);
+  const [picking, setPicking] = useState(false);
+  const name = card.seat.username ?? card.invite?.username ?? null;
+  const only = showInvite && onlineFriends.length === 1 ? onlineFriends[0] : null;
+  const canPick = showInvite && onlineFriends.length > 1;
+  const kicker = you
+    ? "You"
+    : card.invite
+      ? "Invited"
+      : only
+        ? "Invite"
+        : "";
+  const heading = name ?? (showInvite ? "Invite" : "Open");
+  const kickerClassName = cn(
+    "h-4 text-xs tracking-[0.16em] uppercase",
+    tone === "p1" ? "text-p1" : "text-amber",
+  );
+  const headingClassName =
+    "truncate font-heading text-3xl leading-none drop-shadow-[0_2px_12px_rgb(0_0_0_/_0.75)] sm:text-4xl";
+
+  useEffect(() => {
+    if (!picking) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPicking(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picking]);
 
   return (
-    <div
-      className={cn(
-        "relative flex h-36 min-w-0 flex-col items-center justify-center overflow-visible rounded-md border bg-hud px-4 text-center",
-        you
-          ? tone === "p1"
-            ? "border-p1"
-            : "border-p2"
-          : tone === "p1"
-            ? "border-p1/40"
-            : "border-p2/40",
-      )}
-    >
-      {showInvite && onlineFriends.length > 0 ? (
-        <InviteMenu
-          friends={onlineFriends}
-          pending={invitePending}
-          tone={tone}
-          rootClassName="h-full"
-          triggerClassName="h-full font-heading text-xl"
-          onInvite={onInvite}
-        />
-      ) : (
-        <>
-          <p
-            className={cn(
-              "w-full truncate",
-              title
-                ? "font-heading text-xl leading-8"
-                : hint
-                  ? "text-sm text-muted-foreground"
-                  : "font-heading text-xl leading-8 text-muted-foreground",
-            )}
+    <SeatPanel tone={tone} you={you} pending={invitePending || removePending}>
+      {picking && canPick ? (
+        <div>
+          <button
+            type="button"
+            className="mb-2 text-sm text-muted-foreground hover:text-foreground"
+            onClick={() => setPicking(false)}
           >
-            {title ?? hint ?? "Open"}
-          </p>
-          {remove ? (
+            Close
+          </button>
+          <ul className="max-h-40 overflow-y-auto rounded-lg bg-slate/75 py-1" role="menu">
+            {onlineFriends.map((friend) => (
+              <li key={friend.id}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="block w-full px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
+                  disabled={invitePending}
+                  onClick={() => onInvite(friend.id)}
+                >
+                  {friend.username}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div>
+          <p className={kickerClassName}>{kicker}</p>
+          {only ? (
             <button
               type="button"
-              className="text-sm text-danger disabled:opacity-50"
-              disabled={removePending}
-              aria-label={
-                remove.label === "Cancel" ? "Cancel invite" : remove.label
-              }
-              onClick={() => onRemove(remove.userId)}
+              className={cn(headingClassName, "block max-w-full text-left")}
+              disabled={invitePending}
+              aria-label={`Invite ${only.username}`}
+              onClick={() => onInvite(only.id)}
             >
-              {remove.label}
+              {only.username}
             </button>
-          ) : null}
-        </>
+          ) : canPick ? (
+            <button
+              type="button"
+              className={cn(headingClassName, "block max-w-full text-left")}
+              disabled={invitePending}
+              aria-expanded={picking}
+              aria-haspopup="menu"
+              onClick={() => setPicking(true)}
+            >
+              Invite
+            </button>
+          ) : (
+            <h2 className={headingClassName}>{heading}</h2>
+          )}
+          <div className="mt-2 flex h-5 items-center">
+            {remove ? (
+              <button
+                type="button"
+                className="text-sm text-danger disabled:opacity-50"
+                disabled={removePending}
+                aria-label={
+                  remove.label === "Cancel" ? "Cancel invite" : remove.label
+                }
+                onClick={() => onRemove(remove.userId)}
+              >
+                {remove.label}
+              </button>
+            ) : hint ? (
+              <p className="truncate text-sm text-foreground/80">{hint}</p>
+            ) : null}
+          </div>
+        </div>
       )}
-    </div>
+    </SeatPanel>
   );
 }
 

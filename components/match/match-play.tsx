@@ -324,19 +324,37 @@ export function MatchPlay({
         </div>
       ) : null}
 
-      <div className="pointer-events-none absolute top-3 right-3 z-30 flex items-center gap-3 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
+      <div className="pointer-events-none absolute top-3 right-3 z-30 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
+        <div className="flex items-start gap-4">
+          <div className="w-14 text-right">
+            <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.14em] text-foreground/70">
+              Round
+            </p>
+            <p className="mt-1 font-heading text-xl leading-tight tabular-nums whitespace-nowrap text-foreground">
+              {snapshot.roundIndex}/{snapshot.roundCount}
+            </p>
+          </div>
+          <div className="w-14 text-right">
+            <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.14em] text-foreground/70">
+              Time
+            </p>
+            {snapshot.phase === "playing" || snapshot.phase === "grace" ? (
+              <RoundTimer
+                key={endsAtIso ?? "none"}
+                endsAt={endsAtIso}
+                className="mt-1 text-xl leading-tight tabular-nums"
+              />
+            ) : (
+              <p className="mt-1 font-heading text-xl leading-tight tabular-nums text-amber">
+                —
+              </p>
+            )}
+          </div>
+        </div>
         {timerHint && timerHint !== "Waiting for opponent" ? (
-          <p className={hudKickerClass}>{timerHint}</p>
-        ) : null}
-        <p className={hudValueClass}>
-          {snapshot.roundIndex}/{snapshot.roundCount}
-        </p>
-        {snapshot.phase === "playing" || snapshot.phase === "grace" ? (
-          <RoundTimer
-            key={endsAtIso ?? "none"}
-            endsAt={endsAtIso}
-            className="text-xl leading-tight"
-          />
+          <p className="mt-1 w-32 text-right font-heading text-[0.65rem] leading-tight text-foreground/70">
+            {timerHint}
+          </p>
         ) : null}
       </div>
 
