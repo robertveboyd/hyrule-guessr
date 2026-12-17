@@ -78,7 +78,6 @@ export function MatchLobby({
   onRetry?: () => void;
 }) {
   const [active, setActive] = useState<string | null>(null);
-  const [leaveConfirm, setLeaveConfirm] = useState(false);
   const lockRef = useRef(false);
   const isHost = lobby.hostUserId === userId;
   const invitee = lobby.youRole === "invitee";
@@ -125,16 +124,6 @@ export function MatchLobby({
       setActive(null);
     }
   }, [pending]);
-
-  useEffect(() => {
-    if (!leaveConfirm) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setLeaveConfirm(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [leaveConfirm]);
 
   function run(key: string, action: () => void) {
     if (lockRef.current || pending) return;
@@ -284,34 +273,14 @@ export function MatchLobby({
               Decline
             </button>
           ) : canLeave ? (
-            leaveConfirm ? (
-              <div className="flex h-5 items-center justify-center gap-3 overflow-hidden text-sm leading-5 whitespace-nowrap">
-                <span>Leave this lobby?</span>
-                <button
-                  type="button"
-                  className="text-danger disabled:opacity-50"
-                  disabled={busy("leave")}
-                  onClick={() => run("leave", onLeave)}
-                >
-                  Leave
-                </button>
-                <button
-                  type="button"
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={() => setLeaveConfirm(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground"
-                onClick={() => setLeaveConfirm(true)}
-              >
-                Leave lobby
-              </button>
-            )
+            <button
+              type="button"
+              className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              disabled={busy("leave")}
+              onClick={() => run("leave", onLeave)}
+            >
+              Leave lobby
+            </button>
           ) : null}
         </div>
       </div>

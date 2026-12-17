@@ -171,18 +171,9 @@ async function applyTimeoutIfNeeded(run: RunWithRounds): Promise<RunWithRounds> 
 }
 
 export async function getPracticeHome(userId: string): Promise<PracticeHomeDto> {
-  const run = await loadHealthyRun(userId);
-  if (!run) return { active: null };
-  const withTimeout = await applyTimeoutIfNeeded(run);
-  const round = currentRound(withTimeout);
-  const play = toPlay(withTimeout, round);
-  return {
-    active: {
-      mode: withTimeout.mode,
-      roundIndex: withTimeout.currentRoundIndex,
-      phase: play.phase,
-    },
-  };
+  // Home means the player left the run. Refreshing /play loads the run directly.
+  await abandonPractice(userId);
+  return { active: null };
 }
 
 export async function loadPractice(userId: string): Promise<PlayDto> {

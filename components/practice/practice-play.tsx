@@ -228,10 +228,6 @@ export function PracticePlay() {
   }, [applyPlay, fail, runMutation]);
 
   async function leave() {
-    router.push("/");
-  }
-
-  async function abandon() {
     await runMutation(async () => {
       const result = await abandonPracticeAction(readSessionId());
       if (!result.ok) {
@@ -405,11 +401,7 @@ export function PracticePlay() {
         <StillFrame src={play.imageUrl} />
       </div>
 
-      <LeaveMenu
-        pending={pending}
-        onLeave={() => void leave()}
-        onAbandon={() => void abandon()}
-      />
+      <LeaveMenu pending={pending} onLeave={() => void leave()} />
 
       <div className="pointer-events-none absolute top-3 right-3 z-30 flex items-start gap-4 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
         <div className="w-14 text-right">

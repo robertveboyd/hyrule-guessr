@@ -154,7 +154,6 @@ export function PracticeHome() {
   }
 
   const view = home;
-  const active = view?.active;
   const matchReady = match.matchReady;
   const error = message ?? match.message;
   const matchBusy = match.pending;
@@ -191,27 +190,17 @@ export function PracticeHome() {
     return <HomeLoading />;
   }
 
-  const runStatus = active
-    ? active.phase === "summary"
-      ? `${active.mode === "timed" ? "Timed" : "Casual"} run — summary`
-      : `${active.mode === "timed" ? "Timed" : "Casual"} run in progress — round ${active.roundIndex}`
-    : null;
-
   return (
     <>
       {inviteOverlay}
       <LobbyShell pinned>
         <StatusLine tone={error ? "danger" : "muted"}>
-          {error ?? (rejoin ? "Finish or leave your match first." : runStatus)}
+          {error ?? (rejoin ? "Finish or leave your match first." : null)}
         </StatusLine>
         <div className="flex flex-col items-center gap-2">
           {rejoin ? (
             <Button asChild className={lobbyCtaClassName}>
               <Link href={`/match/${rejoin.matchId}`}>Rejoin</Link>
-            </Button>
-          ) : active ? (
-            <Button asChild className={lobbyCtaClassName}>
-              <Link href="/play">Continue</Link>
             </Button>
           ) : (
             <Button
@@ -223,11 +212,6 @@ export function PracticeHome() {
               Play
             </Button>
           )}
-          {rejoin && active ? (
-            <Button asChild variant="outline" className={lobbyCtaClassName}>
-              <Link href="/play">Continue</Link>
-            </Button>
-          ) : null}
           {!rejoin ? (
             <Button
               type="button"
