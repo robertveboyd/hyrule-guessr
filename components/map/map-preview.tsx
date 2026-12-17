@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 
-import { SignOutButton } from "@/components/auth/sign-out-button";
-import { Button } from "@/components/ui/button";
+import { AccountMenu } from "@/components/lobby/account-menu";
 import type { GamePoint } from "@/lib/game/crs";
 
 const BotwLeaflet = dynamic(
@@ -21,19 +19,14 @@ export function MapPreview() {
   const [point, setPoint] = useState<GamePoint | null>(null);
 
   return (
-    <div className="flex h-svh flex-col bg-black">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-hud px-4 py-2">
+    <div className="relative flex h-svh flex-col bg-black">
+      <AccountMenu showHome />
+      <header className="flex min-h-14 shrink-0 items-center bg-hud pr-4 pl-14">
         <p className="font-mono text-sm text-foreground">
           {point
             ? `x ${formatCoord(point.x)}, z ${formatCoord(point.z)}`
             : "Click the map for BotW (x, z)"}
         </p>
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/">Home</Link>
-          </Button>
-          <SignOutButton size="sm" />
-        </div>
       </header>
       <div className="relative min-h-0 flex-1">
         <BotwLeaflet

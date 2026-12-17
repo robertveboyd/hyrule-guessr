@@ -21,7 +21,7 @@ const seatRowClassName =
 
 export function MatchLobbyLoading() {
   return (
-    <LobbyShell title="Versus" pinned menu={false}>
+    <LobbyShell title="Versus" pinned>
       <div className="flex w-full max-w-2xl flex-col items-center gap-4">
         <div className={cn(seatRowClassName, "h-36")} aria-hidden>
           <div className="rounded-md border border-border/40" />
@@ -148,7 +148,7 @@ export function MatchLobby({
   }
 
   return (
-    <LobbyShell title="Versus" pinned menu={false}>
+    <LobbyShell title="Versus" pinned>
       <div className="flex w-full max-w-2xl flex-col items-center gap-4">
         {lobby.hostRole === "observer" ? (
           <p className="h-5 text-center text-sm text-muted-foreground">

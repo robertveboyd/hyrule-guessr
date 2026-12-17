@@ -228,7 +228,7 @@ export function MatchPlay({
           ? "You win"
           : "You lose";
     return (
-      <LobbyShell title={headline} pinned menu={false}>
+      <LobbyShell title={headline} pinned>
         <StatusLine>
           {matchRecap({
             you,
