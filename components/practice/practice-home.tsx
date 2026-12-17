@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { HomeLoading } from "@/components/lobby/home-idle-actions";
+import { HomeFrame, ModePanel } from "@/components/lobby/home-modes";
 import { useReportHomeReady } from "@/components/lobby/home-ready";
-import { LobbyShell, StatusLine, lobbyCtaClassName } from "@/components/lobby/lobby-shell";
+import { lobbyCtaClassName } from "@/components/lobby/lobby-shell";
 import { MatchInviteOverlay } from "@/components/match/match-invite-overlay";
 import { useMatchHome } from "@/components/match/use-match-home";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { sendToLogin } from "@/lib/auth/send-to-login";
 import { readSessionId } from "@/lib/auth/session-storage";
 import { createMatchAction } from "@/lib/match/actions";
@@ -175,56 +176,47 @@ export function PracticeHome() {
   if (!booted || !view || !matchReady) {
     if (booted && message && !view) {
       return (
-        <LobbyShell pinned>
-          <StatusLine tone="danger">{message}</StatusLine>
+        <HomeFrame status={message} statusTone="danger" plain>
           <Button
             type="button"
-            className={lobbyCtaClassName}
+            className={cn(lobbyCtaClassName, "self-center")}
             onClick={() => void requestHome()}
           >
             Retry
           </Button>
-        </LobbyShell>
+        </HomeFrame>
       );
     }
     return <HomeLoading />;
   }
 
+  const blocked = matchBusy || pending !== null;
+
   return (
     <>
       {inviteOverlay}
-      <LobbyShell pinned>
-        <StatusLine tone={error ? "danger" : "muted"}>
-          {error ?? (rejoin ? "Finish or leave your match first." : null)}
-        </StatusLine>
-        <div className="flex flex-col items-center gap-2">
-          {rejoin ? (
-            <Button asChild className={lobbyCtaClassName}>
-              <Link href={`/match/${rejoin.matchId}`}>Rejoin</Link>
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              className={lobbyCtaClassName}
-              disabled={matchBusy || pending === "play"}
-              onClick={() => void start()}
-            >
-              Play
-            </Button>
-          )}
-          {!rejoin ? (
-            <Button
-              type="button"
-              variant="outline"
-              className={lobbyCtaClassName}
-              disabled={matchBusy || pending === "versus"}
-              onClick={() => void versus()}
-            >
-              Versus
-            </Button>
-          ) : null}
-        </div>
-      </LobbyShell>
+      <HomeFrame
+        status={error ?? (rejoin ? "Finish or leave your match first." : null)}
+        statusTone={error ? "danger" : "muted"}
+      >
+        <ModePanel
+          title="Practice"
+          description="Guess on your own"
+          focus="field"
+          disabled={Boolean(rejoin) || blocked}
+          pending={pending === "play"}
+          onClick={() => void start()}
+        />
+        <ModePanel
+          title="Versus"
+          description={rejoin ? "Return to your match" : "Challenge a friend"}
+          focus="ruins"
+          href={rejoin ? `/match/${rejoin.matchId}` : undefined}
+          disabled={blocked}
+          pending={pending === "versus"}
+          onClick={rejoin ? undefined : () => void versus()}
+        />
+      </HomeFrame>
     </>
   );
 }

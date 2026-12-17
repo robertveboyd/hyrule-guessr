@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
-
+import { PracticeStarting } from "@/components/lobby/home-idle-actions";
 import { useFineHover } from "@/components/map/use-fine-hover";
 import {
   LobbyShell,
@@ -297,38 +296,24 @@ export function PracticePlay() {
   }, [continueRun, lockIn]);
 
   if (!play) {
+    if (!message) return <PracticeStarting />;
     return (
       <LobbyShell pinned>
-        {message ? (
-          <>
-            <StatusLine tone="danger">{message}</StatusLine>
-            <Button
-              type="button"
-              className={lobbyCtaClassName}
-              onClick={() => void requestPlay()}
-            >
-              Retry
-            </Button>
-            <button
-              type="button"
-              className="text-sm text-muted-foreground hover:text-foreground"
-              onClick={() => router.push("/")}
-            >
-              Home
-            </button>
-          </>
-        ) : (
-          <>
-            <StatusLine />
-            <div
-              className={`flex h-8 items-center justify-center ${lobbyCtaClassName}`}
-              role="status"
-            >
-              <Loader2 className="size-5 animate-spin text-amber" aria-hidden />
-              <span className="sr-only">Loading</span>
-            </div>
-          </>
-        )}
+        <StatusLine tone="danger">{message}</StatusLine>
+        <Button
+          type="button"
+          className={lobbyCtaClassName}
+          onClick={() => void requestPlay()}
+        >
+          Retry
+        </Button>
+        <button
+          type="button"
+          className="text-sm text-muted-foreground hover:text-foreground"
+          onClick={() => router.push("/")}
+        >
+          Home
+        </button>
       </LobbyShell>
     );
   }
