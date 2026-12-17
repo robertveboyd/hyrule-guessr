@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { LobbyActions, LobbyShell, StatusLine, lobbyCtaClassName } from "@/components/lobby/lobby-shell";
-import { MatchLobby } from "@/components/match/match-lobby";
+import { MatchLobby, MatchLobbyLoading } from "@/components/match/match-lobby";
 import { MatchPlay } from "@/components/match/match-play";
 import { Button } from "@/components/ui/button";
 import { sendToLogin } from "@/lib/auth/send-to-login";
@@ -360,9 +360,10 @@ export function MatchPage({
   }
 
   if (!lobby) {
+    if (!message) return <MatchLobbyLoading />;
     return (
       <LobbyShell title="Versus">
-        <p className="text-sm text-muted-foreground">{message ?? "Loading…"}</p>
+        <p className="text-sm text-muted-foreground">{message}</p>
         <LobbyActions>
           <Button asChild variant="outline" className={lobbyCtaClassName}>
             <Link href="/">Home</Link>
@@ -416,7 +417,6 @@ export function MatchPage({
   return (
     <MatchLobby
       lobby={lobby}
-      snapshot={snapshot}
       userId={userId}
       pending={pending}
       unavailable={unavailable}

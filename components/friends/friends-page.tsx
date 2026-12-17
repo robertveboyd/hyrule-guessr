@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Ellipsis, Loader2 } from "lucide-react";
 
-import { FriendAvatar, OnlineDot } from "@/components/friends/friend-avatar";
+import { OnlineDot } from "@/components/friends/friend-avatar";
 import { MatchInviteOverlay } from "@/components/match/match-invite-overlay";
 import { useMatchHome } from "@/components/match/use-match-home";
 import { Button } from "@/components/ui/button";
@@ -25,22 +25,38 @@ import {
 import {
   FRIENDS_POLL_MS,
   SEARCH_MIN_CHARS,
+  type FriendRelation,
+  type FriendRowDto,
   type FriendsListDto,
   type SearchHitDto,
 } from "@/lib/friends/types";
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 function session() {
   return readSessionId();
 }
 
+function relationLabel(relation: FriendRelation) {
+  if (relation === "friends") return "Friends";
+  if (relation === "outgoing") return "Sent";
+  if (relation === "incoming") return "Incoming";
+  return null;
+}
+
 export function FriendsPage() {
-  const router = useRouter();
   const match = useMatchHome();
   const [list, setList] = useState<FriendsListDto | null>(null);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHitDto[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [panelDismissed, setPanelDismissed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pendingKeys, setPendingKeys] = useState<Set<string>>(() => new Set());
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const pendingRef = useRef(new Set<string>());
+  const searchRootRef = useRef<HTMLDivElement>(null);
 
   const fail = useCallback(
     (code: Parameters<typeof friendsErrorMessage>[0]) => {
@@ -102,42 +118,104 @@ export function FriendsPage() {
     };
   }, [applyList, fail, loadList]);
 
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < SEARCH_MIN_CHARS) {
+      setHits(null);
+      setSearching(false);
+      return;
+    }
+
+    setHits(null);
+    setSearching(true);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const result = await searchUsersAction(session(), trimmed);
+          if (cancelled) return;
+          if (!result.ok) {
+            fail(result.code);
+            setHits(null);
+            return;
+          }
+          setHits(result.data);
+        } catch {
+          if (cancelled) return;
+          setMessage(FRIENDS_UNEXPECTED_MESSAGE);
+          setHits(null);
+        } finally {
+          if (!cancelled) setSearching(false);
+        }
+      })();
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [fail, query]);
+
+  const needle = query.trim().toLowerCase();
+  const showPanel =
+    !panelDismissed &&
+    needle.length >= SEARCH_MIN_CHARS &&
+    (searching || hits !== null);
+
+  useEffect(() => {
+    if (!showPanel && !menuId) return;
+      const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (menuId) {
+        const row = document.getElementById(`friend-row-${menuId}`);
+        if (!row?.contains(target)) {
+          setMenuId(null);
+          setConfirmId(null);
+        }
+      }
+      if (showPanel && !searchRootRef.current?.contains(target)) {
+        setPanelDismissed(true);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (menuId) {
+        setMenuId(null);
+        setConfirmId(null);
+        return;
+      }
+      setPanelDismissed(true);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuId, showPanel]);
+
   async function run(
-    work: () => Promise<
-      Awaited<ReturnType<typeof listFriendsAction>>
-    >,
+    key: string,
+    work: () => Promise<Awaited<ReturnType<typeof listFriendsAction>>>,
   ) {
-    if (pending) return;
-    setPending(true);
+    if (pendingRef.current.has(key)) return false;
+    pendingRef.current.add(key);
+    setPendingKeys(new Set(pendingRef.current));
     setMessage(null);
     try {
       const result = await work();
       if (!result.ok) {
         fail(result.code);
-        return;
+        return false;
       }
       applyList(result.data);
+      return true;
     } catch {
       setMessage(FRIENDS_UNEXPECTED_MESSAGE);
+      return false;
     } finally {
-      setPending(false);
-    }
-  }
-
-  async function search() {
-    setPending(true);
-    setMessage(null);
-    try {
-      const result = await searchUsersAction(session(), query);
-      if (!result.ok) {
-        fail(result.code);
-        return;
-      }
-      setHits(result.data);
-    } catch {
-      setMessage(FRIENDS_UNEXPECTED_MESSAGE);
-    } finally {
-      setPending(false);
+      pendingRef.current.delete(key);
+      setPendingKeys(new Set(pendingRef.current));
     }
   }
 
@@ -146,187 +224,272 @@ export function FriendsPage() {
     incoming: [],
     outgoing: [],
   };
+  const visibleFriends = needle
+    ? listBody.friends.filter((user) =>
+        user.username.toLowerCase().includes(needle),
+      )
+    : listBody.friends;
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-4 py-8">
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-4 py-8">
       <MatchInviteOverlay
         invites={match.matchHome?.incomingInvites ?? []}
-        pending={pending || match.pending}
+        pending={match.pending}
         onAccept={(matchId) => void match.acceptInvite(matchId)}
         onDecline={(matchId) => void match.declineInvite(matchId)}
       />
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-heading text-3xl">Friends</h1>
-        <Button type="button" variant="outline" onClick={() => router.push("/")}>
-          Home
-        </Button>
-      </div>
+      <h1 className="font-heading text-3xl">Friends</h1>
       {message || match.message ? (
-        <p className="text-sm text-danger">{message ?? match.message}</p>
+        <p className="flex items-center gap-3 text-sm text-danger">
+          <span>{message ?? match.message}</span>
+          {message && list === null ? (
+            <button
+              type="button"
+              className="text-foreground hover:underline"
+              onClick={() => void loadList()}
+            >
+              Retry
+            </button>
+          ) : null}
+        </p>
       ) : null}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg">Add friends</h2>
-        <form
-          className="flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void search();
+      <div ref={searchRootRef} className="relative">
+        <Input
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setPanelDismissed(false);
           }}
-        >
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search username"
-            minLength={SEARCH_MIN_CHARS}
-            aria-label="Search username"
-          />
-          <Button type="submit" disabled={pending || query.trim().length < SEARCH_MIN_CHARS}>
-            Search
-          </Button>
-        </form>
-        {hits ? (
-          hits.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No users found.</p>
-          ) : (
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {hits.map((hit) => (
-                <li
-                  key={hit.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FriendAvatar username={hit.username} />
-                    <span className="truncate">{hit.username}</span>
-                  </span>
-                  {hit.relation === "none" ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={pending}
-                      onClick={() =>
-                        void run(() => requestFriendAction(session(), hit.id))
-                      }
+          onFocus={() => setPanelDismissed(false)}
+          placeholder="Search"
+          aria-label="Search"
+          autoComplete="off"
+        />
+        {showPanel ? (
+          <div className="absolute top-full right-0 left-0 z-20 mt-1 overflow-hidden rounded-md border border-border bg-hud shadow-[0_8px_40px_rgb(0_0_0_/_.55)]">
+            {hits === null ? (
+              <div
+                className="flex h-10 items-center justify-center"
+                role="status"
+              >
+                <Loader2
+                  className="size-4 animate-spin text-amber"
+                  aria-hidden
+                />
+                <span className="sr-only">Searching</span>
+              </div>
+            ) : hits.length === 0 ? (
+              <p className="px-3 py-2 text-sm text-muted-foreground">
+                No users found.
+              </p>
+            ) : (
+              <ul className="max-h-60 overflow-y-auto">
+                {hits.map((hit) => {
+                  const label = relationLabel(hit.relation);
+                  const addKey = `add:${hit.id}`;
+                  return (
+                    <li
+                      key={hit.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2"
                     >
-                      Add
-                    </Button>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      {hit.relation === "friends"
-                        ? "Friends"
-                        : hit.relation === "outgoing"
-                          ? "Sent"
-                          : "Incoming"}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )
+                      <span className="min-w-0 truncate">{hit.username}</span>
+                      {label ? (
+                        <span className="text-xs text-muted-foreground">
+                          {label}
+                        </span>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={pendingKeys.has(addKey)}
+                          onClick={() =>
+                            void run(addKey, () =>
+                              requestFriendAction(session(), hit.id),
+                            )
+                          }
+                        >
+                          Add
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         ) : null}
-      </section>
+      </div>
 
-      {listBody.incoming.length > 0 || listBody.outgoing.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg">Requests</h2>
-          {listBody.incoming.length > 0 ? (
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {listBody.incoming.map((user) => (
-                <li
-                  key={user.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FriendAvatar username={user.username} />
-                    <span className="truncate">{user.username}</span>
-                  </span>
-                  <span className="flex gap-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={pending}
-                      onClick={() =>
-                        void run(() => acceptFriendAction(session(), user.id))
-                      }
-                    >
-                      Accept
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() =>
-                        void run(() => rejectFriendAction(session(), user.id))
-                      }
-                    >
-                      Reject
-                    </Button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {listBody.outgoing.length > 0 ? (
-            <ul className="divide-y divide-border rounded-md border border-border">
-              {listBody.outgoing.map((user) => (
-                <li
-                  key={user.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 text-sm"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <FriendAvatar username={user.username} />
-                    <span className="truncate">{user.username}</span>
-                  </span>
-                  <span className="text-xs text-muted-foreground">Sent</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-      ) : null}
-
-      <section className="flex flex-col gap-3 pb-24">
-        <h2 className="text-lg">Friends</h2>
-        {listBody.friends.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No friends yet.</p>
-        ) : (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {listBody.friends.map((user) => (
+      {listBody.incoming.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {listBody.incoming.map((user) => {
+            const acceptKey = `accept:${user.id}`;
+            const declineKey = `decline:${user.id}`;
+            return (
               <li
                 key={user.id}
-                className="flex items-center justify-between gap-2 px-3 py-2"
+                className="flex items-center justify-between gap-2"
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <FriendAvatar username={user.username} />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{user.username}</span>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <OnlineDot online={user.online} busy={user.busy} />
-                      {user.online
-                        ? user.busy
-                          ? "Busy"
-                          : "Online"
-                        : "Offline"}
-                    </span>
-                  </span>
+                <span className="min-w-0 truncate">{user.username}</span>
+                <span className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={pendingKeys.has(acceptKey)}
+                    onClick={() =>
+                      void run(acceptKey, () =>
+                        acceptFriendAction(session(), user.id),
+                      )
+                    }
+                  >
+                    Accept
+                  </Button>
+                  <button
+                    type="button"
+                    className="text-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+                    disabled={pendingKeys.has(declineKey)}
+                    onClick={() =>
+                      void run(declineKey, () =>
+                        rejectFriendAction(session(), user.id),
+                      )
+                    }
+                  >
+                    Decline
+                  </button>
                 </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() =>
-                    void run(() => unfriendAction(session(), user.id))
-                  }
-                >
-                  Unfriend
-                </Button>
               </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {listBody.outgoing.length > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {listBody.outgoing.length} sent
+        </p>
+      ) : null}
+
+      {list === null ? (
+        message ? null : (
+          <div className="flex h-8 items-center justify-center" role="status">
+            <Loader2 className="size-5 animate-spin text-amber" aria-hidden />
+            <span className="sr-only">Loading</span>
+          </div>
+        )
+      ) : visibleFriends.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {needle ? "No friends match." : "No friends yet."}
+        </p>
+      ) : (
+        <ul className="flex flex-col">
+          {visibleFriends.map((user) => (
+            <FriendRow
+              key={user.id}
+              user={user}
+              open={menuId === user.id}
+              confirming={confirmId === user.id}
+              removePending={pendingKeys.has(`remove:${user.id}`)}
+              onToggle={() => {
+                setMenuId((current) => (current === user.id ? null : user.id));
+                setConfirmId(null);
+              }}
+              onAsk={() => setConfirmId(user.id)}
+              onCancel={() => setConfirmId(null)}
+              onRemove={() => {
+                void run(`remove:${user.id}`, () =>
+                  unfriendAction(session(), user.id),
+                ).then((ok) => {
+                  if (!ok) return;
+                  setMenuId(null);
+                  setConfirmId(null);
+                });
+              }}
+            />
+          ))}
+        </ul>
+      )}
     </div>
+  );
+}
+
+function FriendRow({
+  user,
+  open,
+  confirming,
+  removePending,
+  onToggle,
+  onAsk,
+  onCancel,
+  onRemove,
+}: {
+  user: FriendRowDto;
+  open: boolean;
+  confirming: boolean;
+  removePending: boolean;
+  onToggle: () => void;
+  onAsk: () => void;
+  onCancel: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <li
+      id={`friend-row-${user.id}`}
+      className="relative flex items-center justify-between gap-2 py-2"
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <OnlineDot online={user.online} busy={user.busy} />
+        <span className="truncate">{user.username}</span>
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={`Actions for ${user.username}`}
+        onClick={onToggle}
+      >
+        <Ellipsis />
+      </Button>
+      {open ? (
+        <div
+          role="menu"
+          className="absolute top-full right-0 z-30 mt-1 min-w-40 overflow-hidden rounded-md border border-amber/40 bg-hud shadow-[0_8px_40px_rgb(0_0_0_/_.55)]"
+        >
+          {confirming ? (
+            <div className="flex flex-col gap-2 px-3 py-2">
+              <p className="text-sm">Remove {user.username}?</p>
+              <span className="flex items-center gap-3">
+                <button
+                  type="button"
+                  className="text-sm text-danger disabled:opacity-50"
+                  disabled={removePending}
+                  onClick={onRemove}
+                >
+                  Remove
+                </button>
+                <button
+                  type="button"
+                  className="text-sm text-muted-foreground hover:text-foreground"
+                  onClick={onCancel}
+                >
+                  Cancel
+                </button>
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              role="menuitem"
+              className="block w-full cursor-pointer px-3 py-2 text-left text-sm text-danger hover:bg-muted"
+              onClick={onAsk}
+            >
+              Unfriend
+            </button>
+          )}
+        </div>
+      ) : null}
+    </li>
   );
 }

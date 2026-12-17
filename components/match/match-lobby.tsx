@@ -1,30 +1,55 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 
 import { LobbyShell, StatusLine, lobbyCtaClassName } from "@/components/lobby/lobby-shell";
 import { Button } from "@/components/ui/button";
 import { RoundTimer } from "@/components/practice/round-timer";
-import {
-  LOBBY_EXPIRY_LABEL,
-  lobbyHostHint,
-  openSeatInviteHint,
-} from "@/lib/match/copy";
+import { LOBBY_EXPIRY_LABEL, openSeatInviteHint } from "@/lib/match/copy";
 import { matchErrorMessage } from "@/lib/match/error-copy";
-import type { MatchSnapshot } from "@/lib/match/protocol";
 import type { MatchLobbyDto } from "@/lib/match/types";
 import { cn } from "@/lib/utils";
 
 type SeatView = {
   seat: MatchLobbyDto["seats"][number];
   invite: MatchLobbyDto["invites"][number] | null;
-  connected: boolean;
 };
+
+const seatRowClassName =
+  "grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3";
+
+export function MatchLobbyLoading() {
+  return (
+    <LobbyShell title="Versus" pinned menu={false}>
+      <div className="flex w-full max-w-2xl flex-col items-center gap-4">
+        <div className={cn(seatRowClassName, "h-36")} aria-hidden>
+          <div className="rounded-md border border-border/40" />
+          <div className="w-16" />
+          <div className="rounded-md border border-border/40" />
+        </div>
+        <div className="h-8 w-full max-w-lg" aria-hidden />
+        <div className="flex flex-col items-center gap-2">
+          <StatusLine />
+          <div
+            className={cn(
+              "flex h-8 items-center justify-center",
+              lobbyCtaClassName,
+            )}
+            role="status"
+          >
+            <Loader2 className="size-5 animate-spin text-amber" aria-hidden />
+            <span className="sr-only">Loading</span>
+          </div>
+          <div className="h-5" aria-hidden />
+        </div>
+      </div>
+    </LobbyShell>
+  );
+}
 
 export function MatchLobby({
   lobby,
-  snapshot,
   userId,
   pending,
   unavailable,
@@ -39,7 +64,6 @@ export function MatchLobby({
   onRetry,
 }: {
   lobby: MatchLobbyDto;
-  snapshot: MatchSnapshot | null;
   userId: string;
   pending: boolean;
   unavailable: boolean;
@@ -53,6 +77,9 @@ export function MatchLobby({
   onRemove: (targetUserId: string) => void;
   onRetry?: () => void;
 }) {
+  const [active, setActive] = useState<string | null>(null);
+  const [leaveConfirm, setLeaveConfirm] = useState(false);
+  const lockRef = useRef(false);
   const isHost = lobby.hostUserId === userId;
   const invitee = lobby.youRole === "invitee";
   const blockingInviteIds = new Set(
@@ -85,30 +112,43 @@ export function MatchLobby({
     const invite = seat.userId
       ? null
       : (pendingInvites[pendingCursor++] ?? null);
-    const connected =
-      snapshot
-        ? seat.role === "player_a"
-          ? snapshot.playerA.connected
-          : snapshot.playerB.connected
-        : false;
-    return { seat, invite, connected };
+    return { seat, invite };
   });
-  const emptyCard = cards.find((card) => !card.seat.userId);
-  const joiningCard = cards.find(
-    (card) => card.seat.userId && !card.connected,
-  );
-  const hostName =
-    lobby.seats.find((seat) => seat.userId === lobby.hostUserId)?.username ??
-    "the host";
-  const onlineInviteable = inviteable.filter(
-    (friend) => friend.online && !friend.busy,
-  );
-  const canInviteOnline = cards.some(
-    (card) => hostCanInvite(isHost, invitee, card),
-  ) && onlineInviteable.length > 0;
+  const canLeave =
+    lobby.status === "lobby" &&
+    lobby.youRole !== "invitee" &&
+    lobby.youRole !== "none";
+
+  useEffect(() => {
+    if (!pending) {
+      lockRef.current = false;
+      setActive(null);
+    }
+  }, [pending]);
+
+  useEffect(() => {
+    if (!leaveConfirm) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setLeaveConfirm(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [leaveConfirm]);
+
+  function run(key: string, action: () => void) {
+    if (lockRef.current || pending) return;
+    lockRef.current = true;
+    setActive(key);
+    action();
+  }
+
+  function busy(key: string) {
+    return pending && active === key;
+  }
 
   return (
-    <LobbyShell title="Versus">
+    <LobbyShell title="Versus" pinned menu={false}>
       <div className="flex w-full max-w-2xl flex-col items-center gap-4">
         {lobby.hostRole === "observer" ? (
           <p className="h-5 text-center text-sm text-muted-foreground">
@@ -118,7 +158,7 @@ export function MatchLobby({
           </p>
         ) : null}
 
-        <div className="relative z-10 grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-3">
+        <div className={cn(seatRowClassName, "relative z-10")}>
           {cards[0] ? (
             <SeatCard
               card={cards[0]}
@@ -127,12 +167,19 @@ export function MatchLobby({
                 Boolean(invitee && cards[0].invite?.userId === userId)
               }
               tone="p1"
-              pending={pending}
               inviteable={inviteable}
               showInvite={hostCanInvite(isHost, invitee, cards[0])}
+              invitePending={busy("invite")}
               remove={seatRemove(isHost, invitee, lobby.hostUserId, cards[0])}
-              onInvite={onInvite}
-              onRemove={onRemove}
+              removePending={busy(
+                `remove:${cards[0].seat.userId ?? cards[0].invite?.userId ?? ""}`,
+              )}
+              onInvite={(friendId) =>
+                run("invite", () => onInvite(friendId))
+              }
+              onRemove={(targetUserId) =>
+                run(`remove:${targetUserId}`, () => onRemove(targetUserId))
+              }
             />
           ) : null}
           <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 px-1">
@@ -154,70 +201,36 @@ export function MatchLobby({
                 Boolean(invitee && cards[1].invite?.userId === userId)
               }
               tone="p2"
-              pending={pending}
               inviteable={inviteable}
               showInvite={hostCanInvite(isHost, invitee, cards[1])}
+              invitePending={busy("invite")}
               remove={seatRemove(isHost, invitee, lobby.hostUserId, cards[1])}
-              onInvite={onInvite}
-              onRemove={onRemove}
+              removePending={busy(
+                `remove:${cards[1].seat.userId ?? cards[1].invite?.userId ?? ""}`,
+              )}
+              onInvite={(friendId) =>
+                run("invite", () => onInvite(friendId))
+              }
+              onRemove={(targetUserId) =>
+                run(`remove:${targetUserId}`, () => onRemove(targetUserId))
+              }
             />
           ) : null}
         </div>
 
-        {isHost && !invitee ? (
-          <div className="flex w-full max-w-md flex-col items-center gap-2 rounded-md border border-amber/30 bg-hud px-4 py-3">
-            <p className="font-heading text-sm">Watch</p>
-            {watchInviteable.length > 0 ? (
-              <InviteMenu
-                friends={watchInviteable}
-                pending={pending}
-                tone="p1"
-                label="Invite to watch"
-                onInvite={onInviteWatch}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {openSeatInviteHint({
-                  hasFriends: inviteable.length > 0,
-                  freeOnline: false,
-                  onlineBusy: inviteable.some(
-                    (friend) => friend.online && friend.busy,
-                  ),
-                }) ?? "No friends online"}
-              </p>
-            )}
-            {watchers.length > 0 ? (
-              <ul className="w-full text-center text-sm text-muted-foreground">
-                {watchers.map((watcher) => (
-                  <li key={watcher.userId} className="flex items-center justify-center gap-2">
-                    <span className="truncate">
-                      {watcher.username}
-                      {watcher.status === "pending" ? " (invited)" : ""}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      className="text-danger"
-                      disabled={pending}
-                      onClick={() => onRemove(watcher.userId)}
-                    >
-                      {watcher.status === "pending" ? "Cancel" : "Remove"}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : watchers.length > 0 || lobby.youRole === "spectator" ? (
-          <p className="text-sm text-muted-foreground">
-            {lobby.youRole === "spectator"
-              ? "You'll watch this match"
-              : watchers.length === 1
-                ? `${watchers[0]?.username} is watching`
-                : `${watchers.length} friends watching`}
-          </p>
-        ) : null}
+        <WatchRow
+          isHost={isHost}
+          invitee={invitee}
+          youRole={lobby.youRole}
+          watchers={watchers}
+          watchInviteable={watchInviteable}
+          inviteableCount={inviteable.length}
+          someoneBusy={inviteable.some((friend) => friend.online && friend.busy)}
+          pending={busy("watch")}
+          removePending={(userId) => busy(`remove:${userId}`)}
+          onInvite={(friendId) => run("watch", () => onInviteWatch(friendId))}
+          onRemove={(userId) => run(`remove:${userId}`, () => onRemove(userId))}
+        />
 
         <div className="flex flex-col items-center gap-2">
           <StatusLine tone={message || unavailable ? "danger" : "muted"}>
@@ -225,48 +238,26 @@ export function MatchLobby({
               ? message
               : unavailable
                 ? matchErrorMessage("unavailable")
-                : invitee
-                  ? null
-                  : isHost
-                    ? lobbyHostHint({
-                        canStart: lobby.canStart,
-                        canInviteOnline,
-                        waitingOnName:
-                          emptyCard?.invite?.username ??
-                          joiningCard?.seat.username ??
-                          null,
-                      })
-                    : `Waiting for ${hostName} to start`}
+                : null}
           </StatusLine>
 
           {invitee ? (
-            <>
-              <Button
-                type="button"
-                className={lobbyCtaClassName}
-                disabled={pending}
-                onClick={onAccept}
-              >
-                Accept
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className={lobbyCtaClassName}
-                disabled={pending}
-                onClick={onDecline}
-              >
-                Decline
-              </Button>
-            </>
+            <Button
+              type="button"
+              className={lobbyCtaClassName}
+              disabled={busy("accept")}
+              onClick={() => run("accept", onAccept)}
+            >
+              Accept
+            </Button>
           ) : null}
 
           {!invitee && unavailable && onRetry ? (
             <Button
               type="button"
               className={lobbyCtaClassName}
-              disabled={pending}
-              onClick={onRetry}
+              disabled={busy("retry")}
+              onClick={() => run("retry", onRetry)}
             >
               Retry
             </Button>
@@ -276,29 +267,189 @@ export function MatchLobby({
             <Button
               type="button"
               className={lobbyCtaClassName}
-              disabled={pending || !lobby.canStart || unavailable}
-              onClick={onStart}
+              disabled={busy("start") || !lobby.canStart || unavailable}
+              onClick={() => run("start", onStart)}
             >
               Start
             </Button>
           ) : null}
 
-          {lobby.status === "lobby" &&
-          lobby.youRole !== "invitee" &&
-          lobby.youRole !== "none" ? (
-            <Button
+          {invitee ? (
+            <button
               type="button"
-              variant="outline"
-              className={lobbyCtaClassName}
-              disabled={pending}
-              onClick={onLeave}
+              className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              disabled={busy("decline")}
+              onClick={() => run("decline", onDecline)}
             >
-              Leave lobby
-            </Button>
+              Decline
+            </button>
+          ) : canLeave ? (
+            leaveConfirm ? (
+              <div className="flex h-5 items-center justify-center gap-3 overflow-hidden text-sm leading-5 whitespace-nowrap">
+                <span>Leave this lobby?</span>
+                <button
+                  type="button"
+                  className="text-danger disabled:opacity-50"
+                  disabled={busy("leave")}
+                  onClick={() => run("leave", onLeave)}
+                >
+                  Leave
+                </button>
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground"
+                  onClick={() => setLeaveConfirm(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="h-5 text-sm leading-5 text-muted-foreground hover:text-foreground"
+                onClick={() => setLeaveConfirm(true)}
+              >
+                Leave lobby
+              </button>
+            )
           ) : null}
         </div>
       </div>
     </LobbyShell>
+  );
+}
+
+function WatchRow({
+  isHost,
+  invitee,
+  youRole,
+  watchers,
+  watchInviteable,
+  inviteableCount,
+  someoneBusy,
+  pending,
+  removePending,
+  onInvite,
+  onRemove,
+}: {
+  isHost: boolean;
+  invitee: boolean;
+  youRole: MatchLobbyDto["youRole"];
+  watchers: MatchLobbyDto["invites"];
+  watchInviteable: MatchLobbyDto["friends"];
+  inviteableCount: number;
+  someoneBusy: boolean;
+  pending: boolean;
+  removePending: (userId: string) => boolean;
+  onInvite: (friendId: string) => void;
+  onRemove: (userId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const canHost = isHost && !invitee;
+  const canAdd = canHost && watchInviteable.length > 0;
+  const hint =
+    canHost && !canAdd && watchers.length === 0
+      ? openSeatInviteHint({
+          hasFriends: inviteableCount > 0,
+          freeOnline: false,
+          onlineBusy: someoneBusy,
+        })
+      : null;
+  const canOpen = youRole !== "spectator" && (canHost || watchers.length > 0);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (rootRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const only = watchers.length === 1 ? watchers[0] : null;
+  const label = only
+    ? only.status === "pending"
+      ? `${only.username} invited`
+      : `${only.username} is watching`
+    : watchers.length > 1
+      ? `${watchers.length} watching`
+      : canHost
+        ? "Invite an observer"
+        : "No one watching";
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative flex h-8 w-full max-w-lg items-center justify-center text-sm"
+    >
+      {youRole === "spectator" ? (
+        <span className="truncate text-muted-foreground">
+          You'll watch this match
+        </span>
+      ) : canOpen ? (
+        <button
+          type="button"
+          className="max-w-full truncate text-muted-foreground hover:text-foreground"
+          aria-expanded={open}
+          aria-haspopup="menu"
+          onClick={() => setOpen((value) => !value)}
+        >
+          {label}
+        </button>
+      ) : (
+        <span className="text-muted-foreground">{label}</span>
+      )}
+      {open && canOpen ? (
+        <div
+          role="menu"
+          className="absolute top-full left-1/2 z-30 mt-1 max-h-44 w-56 -translate-x-1/2 overflow-y-auto rounded-md border border-border bg-hud py-1 shadow-md"
+        >
+          {canAdd
+            ? watchInviteable.map((friend) => (
+                <button
+                  key={friend.id}
+                  type="button"
+                  role="menuitem"
+                  className="block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
+                  disabled={pending}
+                  onClick={() => onInvite(friend.id)}
+                >
+                  {friend.username}
+                </button>
+              ))
+            : hint ? (
+                <p className="px-3 py-2 text-sm text-muted-foreground">{hint}</p>
+              ) : null}
+          {watchers.map((watcher) => (
+            <div
+              key={watcher.userId}
+              className="flex items-center justify-between gap-3 px-3 py-2"
+            >
+              <span className="min-w-0 truncate">{watcher.username}</span>
+              {canHost ? (
+                <button
+                  type="button"
+                  className="shrink-0 text-sm text-danger disabled:opacity-50"
+                  disabled={removePending(watcher.userId)}
+                  onClick={() => onRemove(watcher.userId)}
+                >
+                  {watcher.status === "pending" ? "Cancel" : "Remove"}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -325,42 +476,36 @@ function SeatCard({
   card,
   you,
   tone,
-  pending,
   inviteable,
   showInvite,
+  invitePending,
   remove,
+  removePending,
   onInvite,
   onRemove,
 }: {
   card: SeatView;
   you: boolean;
   tone: "p1" | "p2";
-  pending: boolean;
   inviteable: MatchLobbyDto["friends"];
   showInvite: boolean;
+  invitePending: boolean;
   remove: { label: string; userId: string } | null;
+  removePending: boolean;
   onInvite: (friendId: string) => void;
   onRemove: (targetUserId: string) => void;
 }) {
-  const empty = !card.seat.userId;
-  const title = you ? "You" : (card.seat.username ?? card.invite?.username);
-  const status = empty
-    ? you || card.invite
-      ? "Invited"
-      : "Open"
-    : card.connected
-      ? "Ready"
-      : "Joining…";
   const onlineFriends = inviteable.filter(
     (friend) => friend.online && !friend.busy,
   );
-  const body = showInvite
+  const hint = showInvite
     ? openSeatInviteHint({
         hasFriends: inviteable.length > 0,
         freeOnline: onlineFriends.length > 0,
         onlineBusy: inviteable.some((friend) => friend.online && friend.busy),
       })
-    : status;
+    : null;
+  const title = you ? "You" : (card.seat.username ?? card.invite?.username);
 
   return (
     <div
@@ -375,50 +520,44 @@ function SeatCard({
             : "border-p2/40",
       )}
     >
-      <p
-        className={cn(
-          "font-heading w-full truncate text-xl leading-8",
-          empty && !card.invite && !you && "text-muted-foreground",
-        )}
-      >
-        {title ?? "Open"}
-      </p>
-      <div className="flex h-8 w-full items-center justify-center">
-        {showInvite && onlineFriends.length > 0 ? (
-          <InviteMenu
-            friends={onlineFriends}
-            pending={pending}
-            tone={tone}
-            onInvite={onInvite}
-          />
-        ) : (
+      {showInvite && onlineFriends.length > 0 ? (
+        <InviteMenu
+          friends={onlineFriends}
+          pending={invitePending}
+          tone={tone}
+          rootClassName="h-full"
+          triggerClassName="h-full font-heading text-xl"
+          onInvite={onInvite}
+        />
+      ) : (
+        <>
           <p
             className={cn(
-              "truncate text-sm",
-              card.connected && !empty
-                ? tone === "p1"
-                  ? "text-p1"
-                  : "text-p2"
-                : "text-muted-foreground",
+              "w-full truncate",
+              title
+                ? "font-heading text-xl leading-8"
+                : hint
+                  ? "text-sm text-muted-foreground"
+                  : "font-heading text-xl leading-8 text-muted-foreground",
             )}
           >
-            {body}
+            {title ?? hint ?? "Open"}
           </p>
-        )}
-      </div>
-      {remove ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          className="absolute bottom-2 text-danger"
-          disabled={pending}
-          aria-label={remove.label === "Cancel" ? "Cancel invite" : remove.label}
-          onClick={() => onRemove(remove.userId)}
-        >
-          {remove.label}
-        </Button>
-      ) : null}
+          {remove ? (
+            <button
+              type="button"
+              className="text-sm text-danger disabled:opacity-50"
+              disabled={removePending}
+              aria-label={
+                remove.label === "Cancel" ? "Cancel invite" : remove.label
+              }
+              onClick={() => onRemove(remove.userId)}
+            >
+              {remove.label}
+            </button>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
@@ -428,20 +567,32 @@ export function InviteMenu({
   pending,
   tone,
   label = "Invite",
+  keepLabel = false,
+  rootClassName,
+  triggerClassName,
   onInvite,
 }: {
   friends: MatchLobbyDto["friends"];
   pending: boolean;
   tone: "p1" | "p2";
   label?: string;
+  keepLabel?: boolean;
+  rootClassName?: string;
+  triggerClassName?: string;
   onInvite: (friendId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const only = friends.length === 1 ? friends[0] : null;
   const triggerClass = cn(
-    "flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-md text-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
-    tone === "p1" ? "text-p1" : "text-p2",
+    "flex w-full cursor-pointer items-center justify-center gap-1 rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+    triggerClassName ? null : "h-8 text-sm",
+    keepLabel
+      ? "text-sm text-muted-foreground"
+      : tone === "p1"
+        ? "text-p1"
+        : "text-p2",
+    triggerClassName,
   );
 
   useEffect(() => {
@@ -461,7 +612,7 @@ export function InviteMenu({
     };
   }, [open]);
 
-  if (only) {
+  if (only && !keepLabel) {
     return (
       <button
         type="button"
@@ -475,24 +626,40 @@ export function InviteMenu({
     );
   }
 
+  if (only && keepLabel) {
+    return (
+      <button
+        type="button"
+        className={triggerClass}
+        disabled={pending}
+        aria-label={`Invite ${only.username} to watch`}
+        onClick={() => onInvite(only.id)}
+      >
+        {label}
+      </button>
+    );
+  }
+
   return (
-    <div ref={rootRef} className="relative h-8 w-full">
+    <div ref={rootRef} className={cn("relative w-full", rootClassName ?? "h-8")}>
       <button
         type="button"
         className={triggerClass}
         disabled={pending}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Invite an online friend"
+        aria-label={keepLabel ? label : "Invite an online friend"}
         onClick={() => setOpen((value) => !value)}
       >
         {label}
-        <ChevronDown className={cn("size-3.5", open && "rotate-180")} />
+        {keepLabel ? null : (
+          <ChevronDown className={cn("size-3.5", open && "rotate-180")} />
+        )}
       </button>
       {open ? (
         <ul
           role="menu"
-          className="absolute top-full right-0 left-0 z-30 mt-1 max-h-44 overflow-y-auto rounded-md border border-border bg-background py-1 shadow-md"
+          className="absolute top-full right-0 left-0 z-30 mt-1 max-h-44 min-w-36 overflow-y-auto rounded-md border border-border bg-background py-1 shadow-md"
         >
           {friends.map((friend) => (
             <li key={friend.id}>

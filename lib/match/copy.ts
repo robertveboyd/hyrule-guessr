@@ -68,17 +68,6 @@ export function startWaitCopy(input: {
   return "Waiting for a player…";
 }
 
-export function lobbyHostHint(input: {
-  canStart: boolean;
-  canInviteOnline: boolean;
-  waitingOnName: string | null;
-}): string {
-  if (input.canStart) return "Both players ready";
-  if (input.waitingOnName) return `Waiting for ${input.waitingOnName}…`;
-  if (input.canInviteOnline) return "Invite someone to start";
-  return "Waiting for a player…";
-}
-
 export function openSeatInviteHint(input: {
   hasFriends: boolean;
   freeOnline: boolean;

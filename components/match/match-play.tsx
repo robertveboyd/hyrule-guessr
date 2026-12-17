@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 
+import {
+  LobbyShell,
+  StatusLine,
+  lobbyCtaClassName,
+} from "@/components/lobby/lobby-shell";
 import { DuelCombatBar } from "@/components/match/duel-combat-bar";
 import { InviteMenu } from "@/components/match/match-lobby";
 import { MatchMenu } from "@/components/match/match-menu";
@@ -41,9 +46,7 @@ const GuessMap = dynamic(
 const hudKickerClass =
   "font-heading text-[0.65rem] leading-none uppercase tracking-[0.18em] text-foreground/80";
 const hudValueClass = "font-heading text-xl leading-tight text-foreground";
-const mapActionClassName =
-  "h-auto min-h-8 w-full whitespace-normal px-2 py-1.5 text-center";
-const mapLiftClass = "bottom-[6.75rem]";
+const mapLiftClass = "bottom-[5.75rem]";
 
 function seatLabel(snapshot: MatchSnapshot, userId: string) {
   if (snapshot.playerA.userId === userId) return "a";
@@ -225,21 +228,26 @@ export function MatchPlay({
           ? "You win"
           : "You lose";
     return (
-      <div className="relative flex min-h-svh flex-col items-center justify-center gap-4 px-4 pb-36">
-        <p className="font-heading text-4xl">{headline}</p>
-        <p className="text-sm text-muted-foreground">
+      <LobbyShell title={headline} pinned menu={false}>
+        <StatusLine>
           {matchRecap({
             you,
             winnerUserId: snapshot.winnerUserId,
             healthA: snapshot.playerA.health ?? 0,
             healthB: snapshot.playerB.health ?? 0,
           })}
-        </p>
-        <Button type="button" onClick={onHome}>
+        </StatusLine>
+        <Button
+          type="button"
+          className={lobbyCtaClassName}
+          onClick={onHome}
+        >
           Home
         </Button>
-        <DuelCombatBar snapshot={snapshot} you={you} />
-      </div>
+        <div className="w-full max-w-lg">
+          <DuelCombatBar snapshot={snapshot} you={you} layout="band" />
+        </div>
+      </LobbyShell>
     );
   }
 
@@ -290,19 +298,20 @@ export function MatchPlay({
       <MatchMenu onHome={onHome} />
 
       {isHost && watchInviteable.length > 0 ? (
-        <div className="absolute top-3 left-14 z-30 w-40">
+        <div className="absolute top-3 left-14 z-30">
           <InviteMenu
             friends={watchInviteable}
             pending={pending}
             tone="p1"
             label="Invite to watch"
+            keepLabel
             onInvite={onInviteWatch}
           />
         </div>
       ) : null}
 
       {snapshot.phase === "betweenRounds" && verdict ? (
-        <div className="pointer-events-none absolute top-3 left-1/2 z-30 w-max max-w-[calc(100%-7rem)] -translate-x-1/2 rounded-md border border-amber/40 bg-hud px-4 py-2 text-center">
+        <div className="pointer-events-none absolute top-14 left-1/2 z-30 w-max max-w-[calc(100%-7rem)] -translate-x-1/2 rounded-md border border-amber/40 bg-hud px-4 py-2 text-center">
           <p className={hudValueClass}>{verdict}</p>
           <p className={`${hudKickerClass} mt-1`}>
             {ending ? "Match over" : "Next round"}
@@ -310,27 +319,25 @@ export function MatchPlay({
           <RoundTimer
             key={endsAtIso ?? "next"}
             endsAt={endsAtIso}
-            className="mt-1 text-2xl text-amber"
-          />
-        </div>
-      ) : snapshot.phase === "playing" || snapshot.phase === "grace" ? (
-        <div className="pointer-events-none absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-md border border-amber/40 bg-hud px-3 py-1 text-center">
-          {timerHint ? (
-            <p className={hudKickerClass}>{timerHint}</p>
-          ) : null}
-          <RoundTimer
-            key={endsAtIso ?? "none"}
-            endsAt={endsAtIso}
-            className="text-3xl"
+            className="mt-1 text-2xl"
           />
         </div>
       ) : null}
 
-      <div className="pointer-events-none absolute top-3 right-3 z-30 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
-        <p className={hudKickerClass}>Round</p>
-        <p className={cn(hudValueClass, "text-center")}>
+      <div className="pointer-events-none absolute top-3 right-3 z-30 flex items-center gap-3 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
+        {timerHint && timerHint !== "Waiting for opponent" ? (
+          <p className={hudKickerClass}>{timerHint}</p>
+        ) : null}
+        <p className={hudValueClass}>
           {snapshot.roundIndex}/{snapshot.roundCount}
         </p>
+        {snapshot.phase === "playing" || snapshot.phase === "grace" ? (
+          <RoundTimer
+            key={endsAtIso ?? "none"}
+            endsAt={endsAtIso}
+            className="text-xl leading-tight"
+          />
+        ) : null}
       </div>
 
       {unavailable ? (
@@ -352,7 +359,7 @@ export function MatchPlay({
         expanded={expanded}
         className={cn(
           mapLiftClass,
-          expanded && "h-[min(38rem,calc(100%-8rem))] w-[min(52rem,72vw)]",
+          expanded && "h-[min(38rem,calc(100%-7.25rem))] w-[min(52rem,72vw)]",
         )}
         onGuess={placePin}
         onViewChange={sendView}
@@ -372,14 +379,11 @@ export function MatchPlay({
         enlargeHint={guessing && !expanded ? mapEnlargeHint(fineHover) : null}
         footer={
           guessing ? (
-            <Button
-              type="button"
-              className={mapActionClassName}
-              disabled={!pin || snapshot.youLocked}
-              onClick={() => lockIn()}
-            >
-              {pin ? "Guess (Space)" : "Place your pin on the map"}
-            </Button>
+            pin ? (
+              <Button type="button" className="w-full" onClick={() => lockIn()}>
+                Guess
+              </Button>
+            ) : null
           ) : snapshot.youLocked && !reveal ? (
             <p className="text-center text-xs text-muted-foreground">
               Waiting for opponent

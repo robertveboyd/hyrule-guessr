@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AccountMenu } from "@/components/lobby/account-menu";
 import { DevMapLink } from "@/components/lobby/dev-map-link";
 import { cn } from "@/lib/utils";
 
@@ -11,12 +12,25 @@ export const lobbyCtaClassName = "w-56";
 export function LobbyShell({
   title = "Hyrule Guessr",
   children,
+  pinned = false,
+  menu,
 }: {
   title?: string;
   children: ReactNode;
+  /** Keep the title at a fixed offset so actions below it cannot shift it. */
+  pinned?: boolean;
+  /** Account menu. Defaults to the pinned title row. */
+  menu?: boolean;
 }) {
+  const showMenu = menu ?? pinned;
   return (
-    <div className="flex min-h-full flex-1 flex-col items-center justify-center gap-6 px-4 pb-24">
+    <div
+      className={cn(
+        "relative flex min-h-full flex-1 flex-col items-center gap-6 px-4 pb-24",
+        pinned ? "justify-start pt-[22vh]" : "justify-center",
+      )}
+    >
+      {showMenu ? <AccountMenu /> : null}
       <h1 className="font-heading text-3xl">{title}</h1>
       {children}
     </div>

@@ -38,14 +38,24 @@ export function SignOutButton({
   );
 }
 
-export function SignOutMenuItem({ disabled }: { disabled?: boolean }) {
+export function SignOutMenuItem({
+  disabled,
+  divider = true,
+}: {
+  disabled?: boolean;
+  divider?: boolean;
+}) {
   return (
     <form action={signOutAction} onSubmit={prepareSignOut}>
       <button
         type="submit"
         role="menuitem"
         disabled={disabled}
-        className="block w-full cursor-pointer border-t border-amber/20 px-3 py-2 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+        className={
+          divider
+            ? "block w-full cursor-pointer border-t border-amber/20 px-3 py-2 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+            : "block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
+        }
       >
         Sign out
       </button>

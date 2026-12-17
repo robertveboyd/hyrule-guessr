@@ -54,7 +54,7 @@ export function MatchMenu({ onHome }: { onHome: () => void }) {
               onHome();
             }}
           >
-          Leave (rejoin later)
+            Leave
           </button>
         </div>
       ) : null}

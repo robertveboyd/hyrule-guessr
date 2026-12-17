@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { FriendAvatar, OnlineDot } from "@/components/friends/friend-avatar";
+import { OnlineDot } from "@/components/friends/friend-avatar";
 import { Button } from "@/components/ui/button";
 import { readSessionId } from "@/lib/auth/session-storage";
 import { listFriendsAction } from "@/lib/friends/actions";
@@ -59,13 +59,7 @@ export function FriendsDock() {
   return (
     <div ref={rootRef} className="fixed right-3 bottom-3 z-40 w-64">
       {open ? (
-        <div className="mb-1 max-h-80 overflow-hidden rounded-md border border-border bg-hud shadow-[0_8px_40px_rgb(0_0_0_/_.55)]">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <p className="text-sm">Friends</p>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/friends">Open</Link>
-            </Button>
-          </div>
+        <div className="mb-1 overflow-hidden rounded-md border border-border bg-hud shadow-[0_8px_40px_rgb(0_0_0_/_.55)]">
           {friends.length === 0 ? (
             <p className="px-3 py-3 text-sm text-muted-foreground">
               No friends yet.
@@ -77,13 +71,21 @@ export function FriendsDock() {
                   key={friend.id}
                   className="flex items-center gap-2 px-3 py-2 text-sm"
                 >
-                  <FriendAvatar username={friend.username} />
-                  <span className="min-w-0 flex-1 truncate">{friend.username}</span>
                   <OnlineDot online={friend.online} busy={friend.busy} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {friend.username}
+                  </span>
                 </li>
               ))}
             </ul>
           )}
+          <Link
+            href="/friends"
+            className="block border-t border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
+            onClick={() => setOpen(false)}
+          >
+            See all
+          </Link>
         </div>
       ) : null}
       <Button
@@ -95,7 +97,9 @@ export function FriendsDock() {
         onClick={() => setOpen((value) => !value)}
       >
         <span>Friends</span>
-        <span className="text-xs text-muted-foreground">{onlineCount} online</span>
+        <span className="text-xs text-muted-foreground">
+          {onlineCount} online
+        </span>
       </Button>
     </div>
   );

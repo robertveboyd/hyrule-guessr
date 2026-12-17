@@ -139,49 +139,36 @@ export function MatchWatch({
 
       <MatchMenu onHome={onHome} />
 
-      <div className="relative z-20 flex shrink-0 items-center justify-center gap-4 px-16 pt-3 pb-2">
-        <div className="rounded-md border border-amber/40 bg-hud px-3 py-1 text-center">
-          <p className={hudKickerClass}>Round</p>
-          <p className={hudValueClass}>
-            {snapshot.roundIndex}/{snapshot.roundCount}
-          </p>
+      {isHost && watchInviteable.length > 0 ? (
+        <div className="absolute top-3 left-14 z-30">
+          <InviteMenu
+            friends={watchInviteable}
+            pending={pending}
+            tone="p1"
+            label="Invite to watch"
+            keepLabel
+            onInvite={onInviteWatch}
+          />
         </div>
-        <div className="rounded-md border border-p1/40 bg-hud px-3 py-1 text-center">
-          <p className={`${hudKickerClass} text-p1`}>
-            {snapshot.playerA.username ?? "A"}
-          </p>
-          <p className={cn(hudValueClass, "text-p1")}>
-            {formatMultiplier(snapshot.playerA.multiplier)}
-          </p>
-        </div>
-        <div className="rounded-md border border-p2/40 bg-hud px-3 py-1 text-center">
-          <p className={`${hudKickerClass} text-p2`}>
-            {snapshot.playerB.username ?? "B"}
-          </p>
-          <p className={cn(hudValueClass, "text-p2")}>
-            {formatMultiplier(snapshot.playerB.multiplier)}
-          </p>
-        </div>
+      ) : null}
+
+      <div className="pointer-events-none absolute top-3 right-3 z-30 flex items-center gap-3 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
+        {timerHint ? <p className={hudKickerClass}>{timerHint}</p> : null}
+        <p className={hudValueClass}>
+          {snapshot.roundIndex}/{snapshot.roundCount}
+        </p>
+        <p className={cn(hudValueClass, "text-p1")}>
+          {formatMultiplier(snapshot.playerA.multiplier)}
+        </p>
+        <p className={cn(hudValueClass, "text-p2")}>
+          {formatMultiplier(snapshot.playerB.multiplier)}
+        </p>
         {snapshot.phase === "playing" || snapshot.phase === "grace" ? (
-          <div className="rounded-md border border-amber/40 bg-hud px-3 py-1 text-center">
-            {timerHint ? <p className={hudKickerClass}>{timerHint}</p> : null}
-            <RoundTimer
-              key={endsAtIso ?? "none"}
-              endsAt={endsAtIso}
-              className="text-2xl"
-            />
-          </div>
-        ) : null}
-        {isHost && watchInviteable.length > 0 ? (
-          <div className="absolute top-3 right-3 z-30 w-40">
-            <InviteMenu
-              friends={watchInviteable}
-              pending={pending}
-              tone="p1"
-              label="Invite to watch"
-              onInvite={onInviteWatch}
-            />
-          </div>
+          <RoundTimer
+            key={endsAtIso ?? "none"}
+            endsAt={endsAtIso}
+            className="text-xl leading-tight"
+          />
         ) : null}
       </div>
 
@@ -194,7 +181,7 @@ export function MatchWatch({
           <RoundTimer
             key={endsAtIso ?? "next"}
             endsAt={endsAtIso}
-            className="mt-1 text-2xl text-amber"
+            className="mt-1 text-2xl"
           />
         </div>
       ) : null}
@@ -210,7 +197,7 @@ export function MatchWatch({
         </div>
       ) : null}
 
-      <div className="relative z-0 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(10rem,22vh)_minmax(10rem,22vh)] gap-2 px-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:grid-rows-2">
+      <div className="relative z-0 grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(10rem,22vh)_minmax(10rem,22vh)] gap-2 px-3 pt-14 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] md:grid-rows-2">
         <div className="relative min-h-40 overflow-hidden rounded-md border border-amber/40 md:row-span-2">
           {snapshot.imageUrl ? <StillFrame src={snapshot.imageUrl} /> : null}
         </div>

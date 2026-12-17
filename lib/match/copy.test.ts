@@ -8,7 +8,6 @@ import {
   playTimerHint,
   roundVerdict,
   startWaitCopy,
-  lobbyHostHint,
   openSeatInviteHint,
 } from "./copy";
 
@@ -113,32 +112,6 @@ describe("startWaitCopy", () => {
     expect(startWaitCopy({ emptyName: null, joiningName: "Link" })).toBe(
       "Waiting for Link…",
     );
-  });
-});
-
-describe("lobbyHostHint", () => {
-  it("points at invite until someone is waiting or ready", () => {
-    expect(
-      lobbyHostHint({
-        canStart: true,
-        canInviteOnline: true,
-        waitingOnName: "Zelda",
-      }),
-    ).toBe("Both players ready");
-    expect(
-      lobbyHostHint({
-        canStart: false,
-        canInviteOnline: true,
-        waitingOnName: null,
-      }),
-    ).toBe("Invite someone to start");
-    expect(
-      lobbyHostHint({
-        canStart: false,
-        canInviteOnline: true,
-        waitingOnName: "Zelda",
-      }),
-    ).toBe("Waiting for Zelda…");
   });
 });
 

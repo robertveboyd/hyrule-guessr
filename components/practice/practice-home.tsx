@@ -4,11 +4,10 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { HomeIdleActions, HomeLoading } from "@/components/lobby/home-idle-actions";
+import { HomeLoading } from "@/components/lobby/home-idle-actions";
 import { useReportHomeReady } from "@/components/lobby/home-ready";
-import { LobbyActions, LobbyShell, StatusLine, lobbyCtaClassName } from "@/components/lobby/lobby-shell";
+import { LobbyShell, StatusLine, lobbyCtaClassName } from "@/components/lobby/lobby-shell";
 import { MatchInviteOverlay } from "@/components/match/match-invite-overlay";
-import { MatchRejoinCard } from "@/components/match/match-rejoin-card";
 import { useMatchHome } from "@/components/match/use-match-home";
 import { Button } from "@/components/ui/button";
 import { sendToLogin } from "@/lib/auth/send-to-login";
@@ -46,7 +45,7 @@ export function PracticeHome() {
   );
   const [home, setHome] = useState<PracticeHomeDto | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"play" | "versus" | null>(null);
   const pendingRef = useRef(false);
   const aliveRef = useRef(true);
   const match = useMatchHome();
@@ -101,7 +100,7 @@ export function PracticeHome() {
   async function start() {
     if (pendingRef.current) return;
     pendingRef.current = true;
-    setPending(true);
+    setPending("play");
     setMessage(null);
     let started = false;
     try {
@@ -121,7 +120,7 @@ export function PracticeHome() {
     } finally {
       if (!started) {
         pendingRef.current = false;
-        setPending(false);
+        setPending(null);
       }
     }
   }
@@ -129,7 +128,7 @@ export function PracticeHome() {
   async function versus() {
     if (pendingRef.current) return;
     pendingRef.current = true;
-    setPending(true);
+    setPending("versus");
     setMessage(null);
     let started = false;
     try {
@@ -149,7 +148,7 @@ export function PracticeHome() {
     } finally {
       if (!started) {
         pendingRef.current = false;
-        setPending(false);
+        setPending(null);
       }
     }
   }
@@ -158,14 +157,12 @@ export function PracticeHome() {
   const active = view?.active;
   const matchReady = match.matchReady;
   const error = message ?? match.message;
-  const busy = pending || match.pending;
-  const rejoinCard = match.matchHome?.rejoin ? (
-    <MatchRejoinCard rejoin={match.matchHome.rejoin} />
-  ) : null;
+  const matchBusy = match.pending;
+  const rejoin = match.matchHome?.rejoin ?? null;
   const inviteOverlay = (
     <MatchInviteOverlay
       invites={match.matchHome?.incomingInvites ?? []}
-      pending={busy}
+      pending={matchBusy || pending !== null}
       onAccept={(matchId) => void match.acceptInvite(matchId)}
       onDecline={(matchId) => void match.declineInvite(matchId)}
     />
@@ -176,76 +173,73 @@ export function PracticeHome() {
       ((view !== null && matchReady) || (message !== null && view === null)),
   );
 
-  if (!booted) {
-    return <div className="min-h-full flex-1" />;
-  }
-
-  if (!view || !matchReady) {
-    if (message && !view) {
+  if (!booted || !view || !matchReady) {
+    if (booted && message && !view) {
       return (
-        <LobbyShell>
+        <LobbyShell pinned>
           <StatusLine tone="danger">{message}</StatusLine>
-          <LobbyActions showMap>
-            <Button
-              type="button"
-              className={lobbyCtaClassName}
-              onClick={() => void requestHome()}
-            >
-              Retry
-            </Button>
-          </LobbyActions>
+          <Button
+            type="button"
+            className={lobbyCtaClassName}
+            onClick={() => void requestHome()}
+          >
+            Retry
+          </Button>
         </LobbyShell>
       );
     }
     return <HomeLoading />;
   }
 
-  if (active) {
-    const modeLabel = active.mode === "timed" ? "Timed" : "Casual";
-    const status =
-      active.phase === "summary"
-        ? `${modeLabel} run — summary`
-        : `${modeLabel} run in progress — round ${active.roundIndex}`;
-
-    return (
-      <>
-        {inviteOverlay}
-        <LobbyShell>
-          <StatusLine tone="danger">{error}</StatusLine>
-          <p className="text-sm text-muted-foreground">{status}</p>
-          <LobbyActions showMap>
-            <Button asChild className={lobbyCtaClassName}>
-              <Link href="/play">Continue</Link>
-            </Button>
-            <Button asChild variant="outline" className={lobbyCtaClassName}>
-              <Link href="/friends">Friends</Link>
-            </Button>
-          </LobbyActions>
-          {rejoinCard}
-        </LobbyShell>
-      </>
-    );
-  }
+  const runStatus = active
+    ? active.phase === "summary"
+      ? `${active.mode === "timed" ? "Timed" : "Casual"} run — summary`
+      : `${active.mode === "timed" ? "Timed" : "Casual"} run in progress — round ${active.roundIndex}`
+    : null;
 
   return (
     <>
       {inviteOverlay}
-      <LobbyShell>
+      <LobbyShell pinned>
         <StatusLine tone={error ? "danger" : "muted"}>
-          {error ??
-            (match.matchHome?.rejoin
-              ? match.matchHome.rejoin.status === "live"
-                ? "Rejoin your match to continue."
-                : "Rejoin or leave your current lobby first."
-              : null)}
+          {error ?? (rejoin ? "Finish or leave your match first." : runStatus)}
         </StatusLine>
-        {rejoinCard}
-        <HomeIdleActions
-          pending={busy}
-          versusDisabled={Boolean(match.matchHome?.rejoin)}
-          onStart={start}
-          onVersus={versus}
-        />
+        <div className="flex flex-col items-center gap-2">
+          {rejoin ? (
+            <Button asChild className={lobbyCtaClassName}>
+              <Link href={`/match/${rejoin.matchId}`}>Rejoin</Link>
+            </Button>
+          ) : active ? (
+            <Button asChild className={lobbyCtaClassName}>
+              <Link href="/play">Continue</Link>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              className={lobbyCtaClassName}
+              disabled={matchBusy || pending === "play"}
+              onClick={() => void start()}
+            >
+              Play
+            </Button>
+          )}
+          {rejoin && active ? (
+            <Button asChild variant="outline" className={lobbyCtaClassName}>
+              <Link href="/play">Continue</Link>
+            </Button>
+          ) : null}
+          {!rejoin ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={lobbyCtaClassName}
+              disabled={matchBusy || pending === "versus"}
+              onClick={() => void versus()}
+            >
+              Versus
+            </Button>
+          ) : null}
+        </div>
       </LobbyShell>
     </>
   );

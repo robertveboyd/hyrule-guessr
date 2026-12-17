@@ -3,9 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 
-import { SignOutButton } from "@/components/auth/sign-out-button";
 import { useFineHover } from "@/components/map/use-fine-hover";
+import {
+  LobbyShell,
+  StatusLine,
+  lobbyCtaClassName,
+} from "@/components/lobby/lobby-shell";
 import { StillFrame } from "@/components/practice/still-frame";
 import { LeaveMenu } from "@/components/practice/leave-menu";
 import { RoundTimer } from "@/components/practice/round-timer";
@@ -40,10 +45,6 @@ const GuessMap = dynamic(
     ),
   },
 );
-
-const hudKickerClass =
-  "font-heading text-[0.65rem] leading-none uppercase tracking-[0.18em] text-foreground/80";
-const hudValueClass = "font-heading text-xl leading-tight text-foreground";
 
 function formatHudMeters(meters: number | null) {
   return meters === null ? "—" : `${meters.toLocaleString("en-US")} m`;
@@ -301,74 +302,83 @@ export function PracticePlay() {
 
   if (!play) {
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center gap-3 px-4 text-sm text-muted-foreground">
-        <p>{message ?? "Loading…"}</p>
+      <LobbyShell pinned>
         {message ? (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button type="button" onClick={() => void requestPlay()}>
-              Retry
-            </Button>
+          <>
+            <StatusLine tone="danger">{message}</StatusLine>
             <Button
               type="button"
-              variant="outline"
+              className={lobbyCtaClassName}
+              onClick={() => void requestPlay()}
+            >
+              Retry
+            </Button>
+            <button
+              type="button"
+              className="text-sm text-muted-foreground hover:text-foreground"
               onClick={() => router.push("/")}
             >
               Home
-            </Button>
-          </div>
-        ) : null}
-        <SignOutButton />
-      </div>
+            </button>
+          </>
+        ) : (
+          <>
+            <StatusLine />
+            <div
+              className={`flex h-8 items-center justify-center ${lobbyCtaClassName}`}
+              role="status"
+            >
+              <Loader2 className="size-5 animate-spin text-amber" aria-hidden />
+              <span className="sr-only">Loading</span>
+            </div>
+          </>
+        )}
+      </LobbyShell>
     );
   }
 
   if (play.phase === "summary") {
     return (
-      <div className="flex min-h-svh flex-col items-center justify-center bg-background px-4 py-8">
-        {message ? (
-          <p className="mb-4 text-center text-sm text-danger">{message}</p>
-        ) : null}
-        <div className="w-full max-w-md rounded-md border border-amber/40 bg-hud p-4 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]">
-          <p className={`${hudKickerClass} text-center`}>
-            {play.mode === "timed" ? "Timed" : "Casual"}
-          </p>
-          <p className={`${hudValueClass} mt-3 text-center`}>
-            {play.total.toLocaleString("en-US")} /{" "}
-            {play.totalMax.toLocaleString("en-US")}
-          </p>
-          <div className="mt-4 border-t border-amber/30 pt-3">
-            <div className="grid grid-cols-[2.75rem_1fr_1fr] gap-x-2 px-1 pb-2 text-center">
-              <p className={hudKickerClass}>Round</p>
-              <p className={hudKickerClass}>Score</p>
-              <p className={hudKickerClass}>Distance</p>
-            </div>
-            <ul className="divide-y divide-amber/20">
-              {play.rounds.map((round) => (
-                <li
-                  key={round.roundIndex}
-                  className="grid grid-cols-[2.75rem_1fr_1fr] gap-x-2 px-1 py-2 text-center"
-                >
-                  <span className={hudValueClass}>{round.roundIndex}</span>
-                  <span className={hudValueClass}>
-                    {round.score.toLocaleString("en-US")}
-                  </span>
-                  <span className={hudValueClass}>
-                    {formatHudMeters(round.distanceMeters)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+      <LobbyShell pinned>
+        <StatusLine tone={message ? "danger" : "muted"}>{message}</StatusLine>
+        <p className="text-sm text-muted-foreground">
+          {play.mode === "timed" ? "Timed" : "Casual"}
+        </p>
+        <p className="font-heading text-5xl leading-none">
+          {play.total.toLocaleString("en-US")}
+          <span className="text-xl text-muted-foreground">
+            {" "}
+            / {play.totalMax.toLocaleString("en-US")}
+          </span>
+        </p>
+        <div className="w-full max-w-sm">
+          <div className="grid h-10 grid-cols-[3rem_1fr_1fr] items-center text-center text-xs text-muted-foreground">
+            <span>Round</span>
+            <span>Score</span>
+            <span>Distance</span>
           </div>
-          <Button
-            className="mt-4 w-full"
-            disabled={pending}
-            onClick={() => void done()}
-          >
-            Done
-          </Button>
+          <ul>
+            {play.rounds.map((round) => (
+              <li
+                key={round.roundIndex}
+                className="grid h-10 grid-cols-[3rem_1fr_1fr] items-center text-center"
+              >
+                <span>{round.roundIndex}</span>
+                <span>{round.score.toLocaleString("en-US")}</span>
+                <span>{formatHudMeters(round.distanceMeters)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <SignOutButton className="mt-6" disabled={pending} />
-      </div>
+        <Button
+          type="button"
+          className={lobbyCtaClassName}
+          disabled={pending}
+          onClick={() => void done()}
+        >
+          Done
+        </Button>
+      </LobbyShell>
     );
   }
 
@@ -383,9 +393,6 @@ export function PracticePlay() {
         mode: play.mode,
         distanceMeters: play.distanceMeters,
       });
-  const mapActionClassName =
-    "h-auto min-h-8 w-full whitespace-normal px-2 py-1.5 text-center";
-
   return (
     <div className="relative h-svh overflow-hidden bg-black">
       <div
@@ -404,34 +411,36 @@ export function PracticePlay() {
         onAbandon={() => void abandon()}
       />
 
-      {guessing && play.mode === "timed" ? (
-        <div className="pointer-events-none absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-md border border-amber/40 bg-hud px-3 py-1">
-          <RoundTimer
-            key={play.endsAt ?? "casual"}
-            endsAt={play.endsAt}
-            onExpire={reloadExpired}
-            className="text-3xl"
-          />
-        </div>
-      ) : null}
-
-      <div className="pointer-events-none absolute top-3 right-3 z-30 grid w-56 grid-cols-2 gap-4 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
-        <div>
-          <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.18em] text-foreground/80">
+      <div className="pointer-events-none absolute top-3 right-3 z-30 flex items-start gap-4 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
+        <div className="w-14 text-right">
+          <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.14em] text-foreground/70">
             Round
           </p>
-          <p className="font-heading text-xl leading-tight text-foreground">
+          <p className="mt-1 font-heading text-xl leading-tight tabular-nums text-foreground">
             {play.roundIndex}/{play.roundCount}
           </p>
         </div>
-        <div>
-          <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.18em] text-foreground/80">
+        <div className="w-24 text-right">
+          <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.14em] text-foreground/70">
             Score
           </p>
-          <p className="font-heading text-xl leading-tight text-foreground">
+          <p className="mt-1 font-heading text-xl leading-tight tabular-nums whitespace-nowrap text-foreground">
             {play.total.toLocaleString("en-US")}
           </p>
         </div>
+        {guessing && play.mode === "timed" ? (
+          <div className="w-14 text-right">
+            <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.14em] text-foreground/70">
+              Time
+            </p>
+            <RoundTimer
+              key={play.endsAt ?? "timed"}
+              endsAt={play.endsAt}
+              onExpire={reloadExpired}
+              className="mt-1 text-xl leading-tight tabular-nums"
+            />
+          </div>
+        ) : null}
       </div>
 
       {message ? (
@@ -458,36 +467,29 @@ export function PracticePlay() {
         enlargeHint={guessing && !expanded ? mapEnlargeHint(fineHover) : null}
         footer={
           guessing ? (
-            <Button
-              type="button"
-              className={mapActionClassName}
-              disabled={pending || !pin}
-              onClick={() => void lockIn()}
-            >
-              {pin ? "Guess (Space)" : "Place your pin on the map"}
-            </Button>
+            pin ? (
+              <Button
+                type="button"
+                className="w-full"
+                disabled={pending}
+                onClick={() => void lockIn()}
+              >
+                Guess
+              </Button>
+            ) : null
           ) : (
             <>
+              <p className="text-center font-heading text-sm leading-5">
+                {play.score.toLocaleString("en-US")}
+                {" · "}
+                {formatHudMeters(play.distanceMeters)}
+              </p>
               {missHint ? (
                 <p className="text-center text-xs text-danger">{missHint}</p>
               ) : null}
-              <div className="grid grid-cols-2 divide-x divide-amber/30">
-                <div className="px-2 text-center">
-                  <p className={hudKickerClass}>Score</p>
-                  <p className={hudValueClass}>
-                    {play.score.toLocaleString("en-US")}
-                  </p>
-                </div>
-                <div className="px-2 text-center">
-                  <p className={hudKickerClass}>Distance</p>
-                  <p className={hudValueClass}>
-                    {formatHudMeters(play.distanceMeters)}
-                  </p>
-                </div>
-              </div>
               <Button
                 type="button"
-                className={mapActionClassName}
+                className="w-full"
                 disabled={pending}
                 onClick={() => void continueRun()}
               >

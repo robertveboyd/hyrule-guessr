@@ -89,10 +89,13 @@ function DuelFighterCard({
   const reconnecting = guessing && !reveal && !seat.connected;
   const guessed = guessing && !reveal && seat.locked;
 
+  const name = isYou ? "You" : (seat.username ?? (key === "a" ? "A" : "B"));
+  const toneText = tone === "p1" ? "text-p1" : "text-p2";
+
   return (
     <div
       className={cn(
-        "relative rounded-md border bg-hud/95 px-3 py-2 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]",
+        "relative flex h-[4.25rem] flex-col justify-center gap-1 rounded-md border bg-hud/95 px-3",
         tone === "p1" ? "border-p1/40" : "border-p2/40",
         tookHit && "border-danger/70",
       )}
@@ -103,28 +106,8 @@ function DuelFighterCard({
         </p>
       ) : null}
       <div className="flex items-baseline justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-full border font-heading text-xs",
-              tone === "p1" ? "border-p1/50 text-p1" : "border-p2/50 text-p2",
-            )}
-            aria-hidden
-          >
-            {(seat.username ?? (key === "a" ? "A" : "B"))
-              .slice(0, 1)
-              .toUpperCase()}
-          </span>
-          <p className="truncate font-heading text-sm">
-            {isYou ? "You" : (seat.username ?? (key === "a" ? "A" : "B"))}
-          </p>
-        </div>
-        <p
-          className={cn(
-            "tabular-nums text-sm",
-            tone === "p1" ? "text-p1" : "text-p2",
-          )}
-        >
+        <p className="min-w-0 truncate font-heading text-sm">{name}</p>
+        <p className={cn("shrink-0 text-sm tabular-nums", toneText)}>
           {formatMultiplier(seat.multiplier)}
           {gainedMult ? (
             <span className="ml-1 text-xs text-foreground/80">
@@ -133,7 +116,7 @@ function DuelFighterCard({
           ) : null}
         </p>
       </div>
-      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/50">
+      <div className="h-2 overflow-hidden rounded-full bg-black/50">
         <div
           className={cn(
             "h-full rounded-full transition-[width] duration-500 ease-out",
@@ -142,22 +125,18 @@ function DuelFighterCard({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <div className="mt-1 flex items-baseline justify-between gap-2">
-        <p className="tabular-nums text-sm text-foreground">{health}</p>
+      <div className="flex h-4 items-center justify-between gap-2 text-xs">
+        <p className="tabular-nums text-foreground">{health}</p>
         {reveal ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="min-w-0 truncate text-muted-foreground">
             {score?.toLocaleString("en-US")} · {formatMeters(distance)}
           </p>
         ) : reconnecting && !guessed ? (
-          <p className="text-xs text-danger">Reconnecting…</p>
+          <p className="text-danger">Reconnecting…</p>
         ) : guessed ? (
-          <p className={cn("text-xs", tone === "p1" ? "text-p1" : "text-p2")}>
-            Guessed
-          </p>
+          <p className={toneText}>Guessed</p>
         ) : (
-          <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.18em] text-foreground/80">
-            HP
-          </p>
+          <p className="sr-only">HP</p>
         )}
       </div>
     </div>
