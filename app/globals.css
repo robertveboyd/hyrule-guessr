@@ -194,6 +194,19 @@
   }
 }
 
+@keyframes login-cover-pan {
+  from {
+    transform: scale(1.12) translate3d(2%, 1%, 0);
+  }
+  to {
+    transform: scale(1.12) translate3d(-2.5%, -1.5%, 0);
+  }
+}
+
+.login-cover {
+  animation: login-cover-pan 15s ease-in-out infinite alternate;
+}
+
 @keyframes botw-beacon-breathe {
   0%,
   100% {
@@ -205,6 +218,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .login-cover,
   .botw-map-pin-pulse,
   .botw-map-pin-stamp-red .botw-map-pin-art,
   .botw-map-pin-stamp-blue .botw-map-pin-art {

@@ -55,7 +55,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       <img
         src="/cover.avif"
         alt=""
-        className="pointer-events-none absolute inset-0 size-full object-cover"
+        className="login-cover pointer-events-none absolute inset-0 size-full object-cover"
       />
       <div
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate/75 via-slate/20 to-slate/80"
