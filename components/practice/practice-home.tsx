@@ -201,16 +201,15 @@ export function PracticeHome() {
       >
         <ModePanel
           title="Practice"
-          description="Guess on your own"
-          focus="field"
+          image="practice"
           disabled={Boolean(rejoin) || blocked}
           pending={pending === "play"}
           onClick={() => void start()}
         />
         <ModePanel
           title="Versus"
-          description={rejoin ? "Return to your match" : "Challenge a friend"}
-          focus="ruins"
+          description={rejoin ? "Return to your match" : undefined}
+          image="versus"
           href={rejoin ? `/match/${rejoin.matchId}` : undefined}
           disabled={blocked}
           pending={pending === "versus"}

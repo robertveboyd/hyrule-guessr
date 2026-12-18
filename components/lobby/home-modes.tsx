@@ -6,9 +6,9 @@ import { AccountMenu } from "@/components/lobby/account-menu";
 import { StatusLine } from "@/components/lobby/lobby-shell";
 import { cn } from "@/lib/utils";
 
-const focusImageClassName = {
-  field: "object-[22%_42%]",
-  ruins: "object-[84%_40%]",
+const panelImage = {
+  practice: "/practice.jpg",
+  versus: "/versus.png",
 } as const;
 
 export function HomeFrame({
@@ -46,7 +46,7 @@ export function HomeFrame({
 export function ModePanel({
   title,
   description,
-  focus,
+  image,
   href,
   onClick,
   disabled = false,
@@ -54,8 +54,8 @@ export function ModePanel({
   locked = false,
 }: {
   title: string;
-  description: string;
-  focus: keyof typeof focusImageClassName;
+  description?: string;
+  image: keyof typeof panelImage;
   href?: string;
   onClick?: () => void;
   disabled?: boolean;
@@ -72,21 +72,14 @@ export function ModePanel({
   const body = (
     <>
       <img
-        src="/cover.avif"
+        src={panelImage[image]}
         alt=""
         className={cn(
-          "pointer-events-none absolute inset-0 size-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none",
-          focusImageClassName[focus],
+          "pointer-events-none absolute inset-0 size-full object-cover object-center transition-transform duration-500 ease-out motion-reduce:transition-none",
           !inactive &&
             "group-hover:scale-105 motion-reduce:group-hover:scale-100",
         )}
       />
-      {focus === "ruins" ? (
-        <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-p1/25 via-transparent to-amber/30"
-          aria-hidden
-        />
-      ) : null}
       <div
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate/80 via-slate/20 to-slate/85"
         aria-hidden
@@ -95,9 +88,11 @@ export function ModePanel({
         <h2 className="font-heading text-3xl leading-none drop-shadow-[0_2px_12px_rgb(0_0_0_/_0.65)] lg:text-4xl">
           {title}
         </h2>
-        <p className="text-sm drop-shadow-[0_1px_8px_rgb(0_0_0_/_0.8)]">
-          {description}
-        </p>
+        {description ? (
+          <p className="text-sm drop-shadow-[0_1px_8px_rgb(0_0_0_/_0.8)]">
+            {description}
+          </p>
+        ) : null}
       </div>
       {pending ? (
         <div className="absolute inset-0 flex items-center justify-center" role="status">

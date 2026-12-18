@@ -16,14 +16,12 @@ export function HomeLoading() {
     >
       <ModePanel
         title="Practice"
-        description="Guess on your own"
-        focus="field"
+        image="practice"
         locked
       />
       <ModePanel
         title="Versus"
-        description="Challenge a friend"
-        focus="ruins"
+        image="versus"
         locked
       />
     </HomeFrame>
@@ -35,15 +33,13 @@ export function PracticeStarting() {
     <HomeFrame>
       <ModePanel
         title="Practice"
-        description="Guess on your own"
-        focus="field"
+        image="practice"
         disabled
         pending
       />
       <ModePanel
         title="Versus"
-        description="Challenge a friend"
-        focus="ruins"
+        image="versus"
         disabled
       />
     </HomeFrame>
