@@ -39,6 +39,7 @@ export type MatchLobbySeatDto = {
   role: "player_a" | "player_b" | "host_observer";
   userId: string | null;
   username: string | null;
+  avatarId?: string | null;
 };
 
 export type MatchLobbyInviteDto = {

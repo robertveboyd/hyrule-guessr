@@ -7,6 +7,7 @@ import { AccountMenu } from "@/components/lobby/account-menu";
 import { StatusLine } from "@/components/lobby/lobby-shell";
 import { Button } from "@/components/ui/button";
 import { RoundTimer } from "@/components/practice/round-timer";
+import { avatarPortraitSrc } from "@/lib/avatars/catalog";
 import { LOBBY_EXPIRY_LABEL, openSeatInviteHint } from "@/lib/match/copy";
 import { matchErrorMessage } from "@/lib/match/error-copy";
 import type { MatchLobbyDto } from "@/lib/match/types";
@@ -33,7 +34,7 @@ function VersusFrame({
       <div className="mt-2 flex h-8 items-center justify-center gap-2 text-xs tracking-[0.14em] text-muted-foreground uppercase">
         {expiry}
       </div>
-      <div className="relative mx-auto mt-4 flex h-[22rem] w-full max-w-lg flex-row gap-3 sm:h-[26rem]">
+      <div className="relative mx-auto mt-4 flex aspect-[6/5] w-full max-w-lg flex-row gap-3">
         {children}
         <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber/50 bg-slate/85 font-heading text-lg text-amber shadow-[0_8px_30px_rgb(0_0_0_/_.5)] sm:size-16 sm:text-xl">
           VS
@@ -48,11 +49,13 @@ function SeatPanel({
   tone,
   you = false,
   pending = false,
+  portrait = null,
   children,
 }: {
   tone: "p1" | "p2";
   you?: boolean;
   pending?: boolean;
+  portrait?: string | null;
   children?: ReactNode;
 }) {
   return (
@@ -68,14 +71,13 @@ function SeatPanel({
             : "border-amber/45",
       )}
     >
-      <img
-        src="/cover.avif"
-        alt=""
-        className={cn(
-          "pointer-events-none absolute inset-0 size-full object-cover",
-          tone === "p1" ? "object-[22%_40%]" : "object-[84%_40%]",
-        )}
-      />
+      {portrait ? (
+        <img
+          src={portrait}
+          alt=""
+          className="pointer-events-none absolute inset-0 size-full object-cover object-center"
+        />
+      ) : null}
       <div
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate via-slate/50 to-slate/10"
         aria-hidden
@@ -575,8 +577,15 @@ function SeatCard({
     return () => window.removeEventListener("keydown", onKey);
   }, [picking]);
 
+  const portrait = card.seat.userId ? avatarPortraitSrc(card.seat.avatarId) : null;
+
   return (
-    <SeatPanel tone={tone} you={you} pending={invitePending || removePending}>
+    <SeatPanel
+      tone={tone}
+      you={you}
+      pending={invitePending || removePending}
+      portrait={portrait}
+    >
       {picking && canPick ? (
         <div>
           <button

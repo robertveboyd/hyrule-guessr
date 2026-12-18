@@ -44,6 +44,7 @@ const VIEWPORTS_KEY = "matchViewports";
 type SeatState = {
   userId: string | null;
   username: string | null;
+  avatarId: string | null;
   health: number | null;
   multiplier: number | null;
   guess: { x: number; z: number } | null;
@@ -134,6 +135,7 @@ const initLobbySchema = z.object({
     .object({
       userId: z.string(),
       username: z.string().nullable(),
+      avatarId: z.string().nullable().optional(),
       health: z.number(),
     })
     .nullable(),
@@ -141,6 +143,7 @@ const initLobbySchema = z.object({
     .object({
       userId: z.string(),
       username: z.string().nullable(),
+      avatarId: z.string().nullable().optional(),
       health: z.number(),
     })
     .nullable(),
@@ -148,6 +151,7 @@ const initLobbySchema = z.object({
     .object({
       userId: z.string(),
       username: z.string().nullable(),
+      avatarId: z.string().nullable().optional(),
     })
     .nullable(),
 });
@@ -157,6 +161,7 @@ const seatFilledSchema = z.object({
   role: z.enum(["player_a", "player_b", "host_observer"]),
   userId: z.string(),
   username: z.string().nullable(),
+  avatarId: z.string().nullable().optional(),
 });
 
 const seatClearedSchema = z.object({
@@ -182,6 +187,7 @@ function emptySeat(health: number | null): SeatState {
   return {
     userId: null,
     username: null,
+    avatarId: null,
     health,
     multiplier: health == null ? null : MATCH_START_MULTIPLIER,
     guess: null,
@@ -191,13 +197,19 @@ function emptySeat(health: number | null): SeatState {
 }
 
 function fromPublic(
-  seat: { userId: string; username: string | null; health?: number } | null,
+  seat: {
+    userId: string;
+    username: string | null;
+    avatarId?: string | null;
+    health?: number;
+  } | null,
   health: number | null,
 ): SeatState {
   if (!seat) return emptySeat(health);
   return {
     userId: seat.userId,
     username: seat.username,
+    avatarId: seat.avatarId ?? null,
     health: seat.health ?? health,
     multiplier: health == null ? null : MATCH_START_MULTIPLIER,
     guess: null,
@@ -551,6 +563,7 @@ export class MatchRoom extends Server {
       }
       seat.userId = body.userId;
       seat.username = body.username;
+      seat.avatarId = body.avatarId ?? null;
       await this.saveState(state);
       await this.broadcastSnapshots(state);
       return new Response(null, { status: 204 });
@@ -563,6 +576,7 @@ export class MatchRoom extends Server {
       const seat = this.seatByRole(state, body.role);
       seat.userId = null;
       seat.username = null;
+      seat.avatarId = null;
       seat.guess = null;
       seat.locked = false;
       await this.saveState(state);
@@ -970,6 +984,7 @@ export class MatchRoom extends Server {
       playerA: {
         userId: state.playerA.userId,
         username: state.playerA.username,
+        avatarId: state.playerA.avatarId ?? null,
         connected: this.roleConnected("player_a"),
         health: state.playerA.health,
         multiplier: seatMultiplier(state.playerA),
@@ -978,6 +993,7 @@ export class MatchRoom extends Server {
       playerB: {
         userId: state.playerB.userId,
         username: state.playerB.username,
+        avatarId: state.playerB.avatarId ?? null,
         connected: this.roleConnected("player_b"),
         health: state.playerB.health,
         multiplier: seatMultiplier(state.playerB),
@@ -986,6 +1002,7 @@ export class MatchRoom extends Server {
       hostObserver: {
         userId: state.hostObserver.userId,
         username: state.hostObserver.username,
+        avatarId: state.hostObserver.avatarId ?? null,
         connected: this.roleConnected("host_observer"),
         health: null,
         multiplier: null,
@@ -1040,6 +1057,11 @@ export class MatchRoom extends Server {
     return {
       ...raw,
       mode: raw.mode ?? "private",
+      playerA: { ...raw.playerA, avatarId: raw.playerA.avatarId ?? null },
+      playerB: { ...raw.playerB, avatarId: raw.playerB.avatarId ?? null },
+      hostObserver: raw.hostObserver
+        ? { ...raw.hostObserver, avatarId: raw.hostObserver.avatarId ?? null }
+        : raw.hostObserver,
     } as MatchState;
   }
 

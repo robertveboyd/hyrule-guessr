@@ -14,6 +14,7 @@ export function AccountMenu({ showHome = false }: { showHome?: boolean }) {
   const pathname = usePathname();
   const showMap = isCatalogMapEnabled() && pathname !== "/map";
   const home = showHome && pathname !== "/";
+  const showSettings = pathname !== "/settings";
 
   return (
     <PageMenu label="Account menu">
@@ -39,7 +40,17 @@ export function AccountMenu({ showHome = false }: { showHome?: boolean }) {
               Map
             </Link>
           ) : null}
-          <SignOutMenuItem divider={home || showMap} />
+          {showSettings ? (
+            <Link
+              href="/settings"
+              role="menuitem"
+              className={itemClassName}
+              onClick={close}
+            >
+              Avatar
+            </Link>
+          ) : null}
+          <SignOutMenuItem divider={home || showMap || showSettings} />
         </>
       )}
     </PageMenu>

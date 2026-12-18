@@ -3,15 +3,26 @@ import type { MatchSnapshot } from "@/lib/match/protocol";
 
 function mergeSeat(
   seat: MatchLobbyDto["seats"][number],
-  publicSeat: { userId: string | null; username: string | null },
+  publicSeat: {
+    userId: string | null;
+    username: string | null;
+    avatarId?: string | null;
+  },
 ) {
   if (!publicSeat.userId) {
-    return { ...seat, userId: null, username: null };
+    return { ...seat, userId: null, username: null, avatarId: null };
   }
+  const sameUser = publicSeat.userId === seat.userId;
   return {
     ...seat,
     userId: publicSeat.userId,
     username: publicSeat.username ?? seat.username,
+    avatarId:
+      typeof publicSeat.avatarId === "string"
+        ? publicSeat.avatarId
+        : sameUser
+          ? (seat.avatarId ?? null)
+          : null,
   };
 }
 

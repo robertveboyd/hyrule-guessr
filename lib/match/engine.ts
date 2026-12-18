@@ -14,6 +14,7 @@ import {
 } from "@/lib/db/schema/matches";
 import { stills } from "@/lib/db/schema/stills";
 import { users } from "@/lib/db/schema/users";
+import { resolveAvatarId } from "@/lib/avatars/catalog";
 import { isOnline } from "@/lib/friends/rules";
 import { MATCH_LOBBY_TTL_MS, MATCH_MAX_ROUNDS, MATCH_MIN_STILLS, MATCH_START_HEALTH, type MatchHostRole, type MatchJoinRole, type MatchSeatRole } from "@/lib/game/match";
 import { MatchRoomNotifyError, matchRoomConfigured, notifyMatchRoom } from "@/lib/match/notify";
@@ -118,12 +119,15 @@ async function hasLiveMatch(userId: string, exceptMatchId?: string) {
   );
 }
 
-async function usernameOf(userId: string) {
+async function identityOf(userId: string) {
   const row = await db.query.users.findFirst({
     where: eq(users.id, userId),
-    columns: { username: true },
+    columns: { username: true, avatarId: true },
   });
-  return row?.username ?? null;
+  return {
+    username: row?.username ?? null,
+    avatarId: resolveAvatarId(row?.avatarId),
+  };
 }
 
 async function loadMatch(matchId: string) {
@@ -222,9 +226,9 @@ async function toLobbyDto(userId: string, matchId: string): Promise<MatchLobbyDt
       ? []
       : await db.query.users.findMany({
           where: inArray(users.id, ids),
-          columns: { id: true, username: true },
+          columns: { id: true, username: true, avatarId: true },
         });
-  const nameById = new Map(people.map((row) => [row.id, row.username]));
+  const personById = new Map(people.map((row) => [row.id, row]));
 
   const friendRows = await db.query.friendships.findMany({
     where: and(
@@ -274,11 +278,16 @@ async function toLobbyDto(userId: string, matchId: string): Promise<MatchLobbyDt
   const seats: MatchLobbySeatDto[] = match.seats.map((seat) => ({
     role: seat.role,
     userId: seat.userId,
-    username: seat.userId ? (nameById.get(seat.userId) ?? null) : null,
+    username: seat.userId
+      ? (personById.get(seat.userId)?.username ?? null)
+      : null,
+    avatarId: seat.userId
+      ? resolveAvatarId(personById.get(seat.userId)?.avatarId)
+      : null,
   }));
   const invites: MatchLobbyInviteDto[] = match.invites.map((invite) => ({
     userId: invite.userId,
-    username: nameById.get(invite.userId) ?? "unknown",
+    username: personById.get(invite.userId)?.username ?? "unknown",
     kind: invite.kind,
     status: invite.status,
   }));
@@ -319,7 +328,7 @@ export async function createMatch(userId: string, hostRole: MatchHostRole) {
     throw new MatchEngineError("already-in-match");
   }
 
-  const hostName = await usernameOf(userId);
+  const host = await identityOf(userId);
   const lobbyExpiresAt = new Date(Date.now() + MATCH_LOBBY_TTL_MS);
 
   const created = await db.transaction(async (tx) => {
@@ -378,15 +387,20 @@ export async function createMatch(userId: string, hostRole: MatchHostRole) {
       mode: created.mode,
       expiresAt: lobbyExpiresAt.getTime(),
       hostUserId: userId,
-      hostUsername: hostName,
+      hostUsername: host.username,
       playerA:
         hostRole === "player"
-          ? { userId, username: hostName, health: MATCH_START_HEALTH }
+          ? {
+              userId,
+              username: host.username,
+              avatarId: host.avatarId,
+              health: MATCH_START_HEALTH,
+            }
           : null,
       playerB: null,
       hostObserver:
         hostRole === "observer"
-          ? { userId, username: hostName }
+          ? { userId, username: host.username, avatarId: host.avatarId }
           : null,
     });
   } catch (error) {
@@ -560,7 +574,7 @@ export async function acceptInvite(userId: string, matchId: string) {
     throw new MatchEngineError("seats-full");
   }
 
-  const name = await usernameOf(userId);
+  const person = await identityOf(userId);
   let claimedRole: MatchSeatRole | undefined;
   await db.transaction(async (tx) => {
     const [row] = await tx
@@ -603,7 +617,8 @@ export async function acceptInvite(userId: string, matchId: string) {
       type: "seatFilled",
       role: claimedRole,
       userId,
-      username: name,
+      username: person.username,
+      avatarId: person.avatarId,
     });
   } catch {
     // Seat is in Postgres; onConnect can still claim an empty DO seat.

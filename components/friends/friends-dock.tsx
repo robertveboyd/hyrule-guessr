@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { OnlineDot } from "@/components/friends/friend-avatar";
+import { FriendAvatar } from "@/components/friends/friend-avatar";
 import { Button } from "@/components/ui/button";
 import { readSessionId } from "@/lib/auth/session-storage";
 import { listFriendsAction } from "@/lib/friends/actions";
@@ -71,7 +71,11 @@ export function FriendsDock() {
                   key={friend.id}
                   className="flex items-center gap-2 px-3 py-2 text-sm"
                 >
-                  <OnlineDot online={friend.online} busy={friend.busy} />
+                  <FriendAvatar
+                    avatarId={friend.avatarId}
+                    online={friend.online}
+                    busy={friend.busy}
+                  />
                   <span className="min-w-0 flex-1 truncate">
                     {friend.username}
                   </span>

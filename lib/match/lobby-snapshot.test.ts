@@ -82,6 +82,7 @@ describe("applyMatchSnapshotToLobby", () => {
     expect(next.seats[1]).toEqual({
       role: "player_b",
       userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      avatarId: null,
       username: "guest",
     });
     expect(next.canStart).toBe(true);
@@ -241,6 +242,7 @@ describe("applyMatchSnapshotToLobby", () => {
     expect(next.seats[1]).toEqual({
       role: "player_b",
       userId: null,
+      avatarId: null,
       username: null,
     });
     expect(next.invites[0]?.status).toBe("declined");
@@ -301,5 +303,64 @@ describe("applyMatchSnapshotToLobby", () => {
     };
     const next = applyMatchSnapshotToLobby(watching, snapshot());
     expect(next.invites[0]?.status).toBe("accepted");
+  });
+
+  it("drops the previous avatar when a different player takes the seat", () => {
+    const seated: MatchLobbyDto = {
+      ...lobby,
+      seats: [
+        { ...lobby.seats[0]!, avatarId: "link" },
+        {
+          role: "player_b",
+          userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          username: "guest",
+          avatarId: "zelda",
+        },
+      ],
+    };
+    const next = applyMatchSnapshotToLobby(
+      seated,
+      snapshot({
+        playerB: {
+          userId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          username: "other",
+          avatarId: "mipha",
+          connected: true,
+          health: 6000,
+          multiplier: 1,
+          locked: false,
+        },
+      }),
+    );
+    expect(next.seats[1]?.avatarId).toBe("mipha");
+    const cleared = applyMatchSnapshotToLobby(
+      seated,
+      snapshot({
+        playerB: {
+          userId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          username: "other",
+          connected: true,
+          health: 6000,
+          multiplier: 1,
+          locked: false,
+        },
+      }),
+    );
+    expect(cleared.seats[1]?.avatarId).toBeNull();
+    const kept = applyMatchSnapshotToLobby(
+      seated,
+      snapshot({
+        playerB: {
+          userId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          username: "guest",
+          avatarId: null,
+          connected: true,
+          health: 6000,
+          multiplier: 1,
+          locked: false,
+        },
+      }),
+    );
+    expect(kept.seats[1]?.avatarId).toBe("zelda");
   });
 });

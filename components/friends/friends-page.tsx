@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ellipsis, Loader2 } from "lucide-react";
 
-import { OnlineDot } from "@/components/friends/friend-avatar";
+import { FriendAvatar } from "@/components/friends/friend-avatar";
 import { AccountMenu } from "@/components/lobby/account-menu";
 import { MatchInviteOverlay } from "@/components/match/match-invite-overlay";
 import { useMatchHome } from "@/components/match/use-match-home";
@@ -296,7 +296,10 @@ export function FriendsPage() {
                         key={hit.id}
                         className="flex items-center justify-between gap-2 px-3 py-2"
                       >
-                        <span className="min-w-0 truncate">{hit.username}</span>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <FriendAvatar avatarId={hit.avatarId} />
+                          <span className="truncate">{hit.username}</span>
+                        </span>
                         {label ? (
                           <span className="text-xs text-muted-foreground">
                             {label}
@@ -334,7 +337,10 @@ export function FriendsPage() {
                   key={user.id}
                   className="flex items-center justify-between gap-2"
                 >
-                  <span className="min-w-0 truncate">{user.username}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <FriendAvatar avatarId={user.avatarId} />
+                    <span className="truncate">{user.username}</span>
+                  </span>
                   <span className="flex items-center gap-3">
                     <Button
                       type="button"
@@ -442,7 +448,11 @@ function FriendRow({
       className="relative flex items-center justify-between gap-2 py-2"
     >
       <span className="flex min-w-0 items-center gap-2">
-        <OnlineDot online={user.online} busy={user.busy} />
+        <FriendAvatar
+          avatarId={user.avatarId}
+          online={user.online}
+          busy={user.busy}
+        />
         <span className="truncate">{user.username}</span>
       </span>
       <Button

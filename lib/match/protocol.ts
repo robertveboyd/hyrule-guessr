@@ -15,6 +15,7 @@ export type MatchStill = z.infer<typeof matchStillSchema>;
 export const matchSeatPublicSchema = z.object({
   userId: z.string().nullable(),
   username: z.string().nullable(),
+  avatarId: z.string().nullable().optional(),
   connected: z.boolean(),
   health: z.number().nullable(),
   multiplier: z.number().nullable(),

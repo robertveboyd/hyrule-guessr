@@ -1,5 +1,6 @@
 "use client";
 
+import { avatarIconSrc } from "@/lib/avatars/catalog";
 import { MATCH_MULTIPLIER_STEP, MATCH_START_HEALTH } from "@/lib/game/match";
 import { scoreGuess } from "@/lib/game/score";
 import type { MatchSnapshot } from "@/lib/match/protocol";
@@ -95,7 +96,7 @@ function DuelFighterCard({
   return (
     <div
       className={cn(
-        "relative flex h-[4.25rem] flex-col justify-center gap-1 rounded-md border bg-hud/95 px-3",
+        "relative flex h-[4.25rem] items-center gap-2 rounded-md border bg-hud/95 py-2 pr-3 pl-2",
         tone === "p1" ? "border-p1/40" : "border-p2/40",
         tookHit && "border-danger/70",
       )}
@@ -105,39 +106,48 @@ function DuelFighterCard({
           −{reveal?.damage}
         </p>
       ) : null}
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="min-w-0 truncate font-heading text-sm">{name}</p>
-        <p className={cn("shrink-0 text-sm tabular-nums", toneText)}>
-          {formatMultiplier(seat.multiplier)}
-          {gainedMult ? (
-            <span className="ml-1 text-xs text-foreground/80">
-              +{MATCH_MULTIPLIER_STEP.toFixed(1)}×
-            </span>
-          ) : null}
-        </p>
-      </div>
-      <div className="h-2 overflow-hidden rounded-full bg-black/50">
-        <div
-          className={cn(
-            "h-full rounded-full transition-[width] duration-500 ease-out",
-            health === 0 ? "bg-danger" : tone === "p1" ? "bg-p1" : "bg-p2",
-          )}
-          style={{ width: `${pct}%` }}
+      {seat.userId ? (
+        <img
+          src={avatarIconSrc(seat.avatarId)}
+          alt=""
+          className="size-12 shrink-0 rounded-full object-cover"
         />
-      </div>
-      <div className="flex h-4 items-center justify-between gap-2 text-xs">
-        <p className="tabular-nums text-foreground">{health}</p>
-        {reveal ? (
-          <p className="min-w-0 truncate text-muted-foreground">
-            {score?.toLocaleString("en-US")} · {formatMeters(distance)}
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate font-heading text-sm">{name}</p>
+          <p className={cn("shrink-0 text-sm tabular-nums", toneText)}>
+            {formatMultiplier(seat.multiplier)}
+            {gainedMult ? (
+              <span className="ml-1 text-xs text-foreground/80">
+                +{MATCH_MULTIPLIER_STEP.toFixed(1)}×
+              </span>
+            ) : null}
           </p>
-        ) : reconnecting && !guessed ? (
-          <p className="text-danger">Reconnecting…</p>
-        ) : guessed ? (
-          <p className={toneText}>Guessed</p>
-        ) : (
-          <p className="sr-only">HP</p>
-        )}
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-black/50">
+          <div
+            className={cn(
+              "h-full rounded-full transition-[width] duration-500 ease-out",
+              health === 0 ? "bg-danger" : tone === "p1" ? "bg-p1" : "bg-p2",
+            )}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div className="flex h-4 items-center justify-between gap-2 text-xs">
+          <p className="tabular-nums text-foreground">{health}</p>
+          {reveal ? (
+            <p className="min-w-0 truncate text-muted-foreground">
+              {score?.toLocaleString("en-US")} · {formatMeters(distance)}
+            </p>
+          ) : reconnecting && !guessed ? (
+            <p className="text-danger">Reconnecting…</p>
+          ) : guessed ? (
+            <p className={toneText}>Guessed</p>
+          ) : (
+            <p className="sr-only">HP</p>
+          )}
+        </div>
       </div>
     </div>
   );
