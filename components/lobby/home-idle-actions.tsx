@@ -1,19 +1,13 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
-
 import { HomeFrame, ModePanel } from "@/components/lobby/home-modes";
 
 export function HomeLoading() {
   return (
-    <HomeFrame
-      status={
-        <>
-          <Loader2 className="mx-auto size-5 animate-spin text-amber" aria-hidden />
-          <span className="sr-only">Loading</span>
-        </>
-      }
-    >
+    <HomeFrame>
+      <span className="sr-only" role="status">
+        Loading
+      </span>
       <ModePanel
         title="Practice"
         image="practice"

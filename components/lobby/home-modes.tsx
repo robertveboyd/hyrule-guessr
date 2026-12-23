@@ -25,13 +25,16 @@ export function HomeFrame({
   return (
     <div className="relative flex min-h-full flex-1 flex-col px-4 pt-16 pb-20 sm:px-6">
       <AccountMenu />
-      <h1 className="text-center font-heading text-4xl sm:text-5xl">Hyrule Guessr</h1>
-      <div className="mt-4 flex justify-center">
-        <StatusLine tone={statusTone}>{status}</StatusLine>
-      </div>
+      <h1 className="sr-only">Hyrule Guessr</h1>
+      {status ? (
+        <div className="flex justify-center">
+          <StatusLine tone={statusTone}>{status}</StatusLine>
+        </div>
+      ) : null}
       <div
         className={cn(
-          "mx-auto mt-2 flex w-full max-w-5xl",
+          "mx-auto flex w-full max-w-5xl",
+          status ? "mt-2" : null,
           plain
             ? "justify-center"
             : "flex-1 flex-col gap-3 lg:flex-row lg:gap-4",
