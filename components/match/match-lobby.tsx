@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown, Eye, Loader2, Plus } from "lucide-react";
 
 import { AccountMenu } from "@/components/lobby/account-menu";
 import { StatusLine } from "@/components/lobby/lobby-shell";
@@ -383,28 +383,42 @@ function WatchRow({
   onInvite: (friendId: string) => void;
   onRemove: (userId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [namesOpen, setNamesOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const canHost = isHost && !invitee;
   const canAdd = canHost && watchInviteable.length > 0;
   const hint =
-    canHost && !canAdd && watchers.length === 0
+    canHost && !canAdd
       ? openSeatInviteHint({
           hasFriends: inviteableCount > 0,
           freeOnline: false,
           onlineBusy: someoneBusy,
         })
       : null;
-  const canOpen = youRole !== "spectator" && (canHost || watchers.length > 0);
+  const watchingCount = watchers.filter(
+    (watcher) => watcher.status === "accepted",
+  ).length;
+  const countLabel =
+    watchingCount === 0
+      ? "No observers"
+      : watchingCount === 1
+        ? "1 observer"
+        : `${watchingCount} observers`;
+  const menuOpen = inviteOpen || namesOpen;
 
   useEffect(() => {
-    if (!open) return;
+    if (!menuOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       if (rootRef.current?.contains(event.target as Node)) return;
-      setOpen(false);
+      setInviteOpen(false);
+      setNamesOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setInviteOpen(false);
+        setNamesOpen(false);
+      }
     };
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKey);
@@ -412,85 +426,120 @@ function WatchRow({
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
-
-  const only = watchers.length === 1 ? watchers[0] : null;
-  const label = only
-    ? only.status === "pending"
-      ? `${only.username} invited`
-      : `${only.username} is watching`
-    : watchers.length > 1
-      ? `${watchers.length} watching`
-      : canHost
-        ? "Invite an observer"
-        : "No one watching";
-
-  const plateClassName =
-    "flex h-11 w-full items-center justify-center rounded-xl border border-amber/40 bg-hud px-4 text-sm";
+  }, [menuOpen]);
 
   return (
-    <div ref={rootRef} className="relative mt-4 w-full">
-      {youRole === "spectator" ? (
-        <div className={cn(plateClassName, "text-muted-foreground")}>
-          <span className="truncate">You'll watch this match</span>
-        </div>
-      ) : canOpen ? (
+    <div
+      ref={rootRef}
+      className="relative mt-4 flex h-11 w-full items-center justify-between gap-3"
+    >
+      <div
+        className="relative min-w-0"
+        onMouseEnter={() => {
+          if (watchers.length === 0) return;
+          setInviteOpen(false);
+          setNamesOpen(true);
+        }}
+        onMouseLeave={() => setNamesOpen(false)}
+      >
         <button
           type="button"
-          className={cn(
-            plateClassName,
-            "text-foreground hover:border-amber",
-          )}
-          aria-expanded={open}
-          aria-haspopup="menu"
-          onClick={() => setOpen((value) => !value)}
+          className="max-w-full truncate text-sm text-muted-foreground hover:text-foreground"
+          aria-expanded={namesOpen}
+          aria-haspopup={watchers.length > 0 ? "true" : undefined}
+          onClick={() => {
+            if (watchers.length === 0) return;
+            setInviteOpen(false);
+            setNamesOpen((value) => !value);
+          }}
+          onFocus={() => {
+            if (watchers.length === 0) return;
+            setInviteOpen(false);
+            setNamesOpen(true);
+          }}
         >
-          <span className="truncate">{label}</span>
+          {youRole === "spectator" ? `Watching · ${countLabel}` : countLabel}
         </button>
-      ) : (
-        <div className={cn(plateClassName, "text-muted-foreground")}>
-          <span className="truncate">{label}</span>
-        </div>
-      )}
-      {open && canOpen ? (
-        <div
-          role="menu"
-          className="absolute top-full right-0 left-0 z-30 mt-1 max-h-44 overflow-y-auto rounded-xl border border-amber/40 bg-hud py-1 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]"
-        >
-          {canAdd
-            ? watchInviteable.map((friend) => (
-                <button
-                  key={friend.id}
-                  type="button"
-                  role="menuitem"
-                  className="block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
-                  disabled={pending}
-                  onClick={() => onInvite(friend.id)}
-                >
-                  {friend.username}
-                </button>
-              ))
-            : hint ? (
-                <p className="px-3 py-2 text-sm text-muted-foreground">{hint}</p>
-              ) : null}
-          {watchers.map((watcher) => (
-            <div
-              key={watcher.userId}
-              className="flex items-center justify-between gap-3 px-3 py-2"
-            >
-              <span className="min-w-0 truncate">{watcher.username}</span>
-              {canHost ? (
-                <button
-                  type="button"
-                  className="shrink-0 text-sm text-danger disabled:opacity-50"
-                  disabled={removePending(watcher.userId)}
-                  onClick={() => onRemove(watcher.userId)}
-                >
-                  {watcher.status === "pending" ? "Cancel" : "Remove"}
-                </button>
-              ) : null}
+        {namesOpen && watchers.length > 0 ? (
+          <div
+            role="menu"
+            className="absolute top-full left-0 z-30 -mt-1 min-w-44 pt-1"
+          >
+            <div className="max-h-44 overflow-y-auto rounded-xl border border-amber/40 bg-hud py-1 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]">
+            {watchers.map((watcher) => (
+              <div
+                key={watcher.userId}
+                className="flex items-center justify-between gap-3 px-3 py-2"
+              >
+                <span className="min-w-0 truncate text-sm">
+                  {watcher.username}
+                  {watcher.status === "pending" ? (
+                    <span className="text-muted-foreground"> · invited</span>
+                  ) : null}
+                </span>
+                {canHost ? (
+                  <button
+                    type="button"
+                    className="shrink-0 cursor-pointer text-sm text-danger disabled:opacity-50"
+                    disabled={removePending(watcher.userId)}
+                    onClick={() => onRemove(watcher.userId)}
+                  >
+                    {watcher.status === "pending" ? "Cancel" : "Remove"}
+                  </button>
+                ) : null}
+              </div>
+            ))}
             </div>
-          ))}
+          </div>
+        ) : null}
+      </div>
+      {canHost ? (
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            className="relative flex size-11 cursor-pointer items-center justify-center rounded-xl border border-amber/40 bg-hud text-foreground hover:border-amber disabled:opacity-50"
+            aria-label="Invite an observer"
+            aria-expanded={inviteOpen}
+            aria-haspopup="menu"
+            disabled={pending}
+            onClick={() => {
+              setNamesOpen(false);
+              setInviteOpen((value) => !value);
+            }}
+          >
+            <Eye className="size-5" aria-hidden />
+            <span className="absolute right-1 bottom-1 flex size-4 items-center justify-center rounded-full bg-amber text-slate">
+              <Plus className="size-3" aria-hidden />
+            </span>
+          </button>
+          {inviteOpen ? (
+            <div
+              role="menu"
+              className="absolute top-full right-0 z-30 mt-1 max-h-44 w-52 overflow-y-auto rounded-xl border border-amber/40 bg-hud py-1 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]"
+            >
+              {canAdd
+                ? watchInviteable.map((friend) => (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      role="menuitem"
+                      className="block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
+                      disabled={pending}
+                      onClick={() => {
+                        setInviteOpen(false);
+                        onInvite(friend.id);
+                      }}
+                    >
+                      {friend.username}
+                    </button>
+                  ))
+                : (
+                    <p className="px-3 py-2 text-sm text-muted-foreground">
+                      {hint ?? "No friends online"}
+                    </p>
+                  )}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
