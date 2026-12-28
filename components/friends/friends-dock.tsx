@@ -2,19 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import { FriendAvatar } from "@/components/friends/friend-avatar";
 import { Button } from "@/components/ui/button";
+import { sendToLogin } from "@/lib/auth/send-to-login";
 import { readSessionId } from "@/lib/auth/session-storage";
 import { listFriendsAction } from "@/lib/friends/actions";
 import { hideFriendsDock } from "@/lib/friends/dock";
 import { FRIENDS_POLL_MS, type FriendRowDto } from "@/lib/friends/types";
+import { joinAsSpectatorAction } from "@/lib/match/actions";
 
 export function FriendsDock() {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [friends, setFriends] = useState<FriendRowDto[]>([]);
+  const [watchPendingId, setWatchPendingId] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const hidden = hideFriendsDock(pathname);
 
@@ -79,6 +83,30 @@ export function FriendsDock() {
                   <span className="min-w-0 flex-1 truncate">
                     {friend.username}
                   </span>
+                  {friend.watchMatchId ? (
+                    <button
+                      type="button"
+                      className="shrink-0 cursor-pointer text-sm text-foreground hover:text-amber disabled:opacity-50"
+                      disabled={watchPendingId === friend.id}
+                      onClick={() => {
+                        const matchId = friend.watchMatchId;
+                        if (!matchId || watchPendingId) return;
+                        setWatchPendingId(friend.id);
+                        void joinAsSpectatorAction(readSessionId(), matchId)
+                          .then((result) => {
+                            if (!result.ok) {
+                              if (result.code === "forbidden") sendToLogin();
+                              return;
+                            }
+                            setOpen(false);
+                            router.push(`/match/${matchId}`);
+                          })
+                          .finally(() => setWatchPendingId(null));
+                      }}
+                    >
+                      Watch
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>

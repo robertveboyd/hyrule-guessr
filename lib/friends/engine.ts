@@ -95,6 +95,7 @@ export async function listFriends(userId: string): Promise<FriendsListDto> {
       row.requesterId === userId ? row.addresseeId : row.requesterId,
     );
   const busyIds = new Set<string>();
+  const watchMatchByFriend = new Map<string, string>();
   if (acceptedIds.length > 0) {
     const seatedBusy = await db
       .select({ userId: matchSeats.userId })
@@ -109,6 +110,74 @@ export async function listFriends(userId: string): Promise<FriendsListDto> {
       if (row.userId) busyIds.add(row.userId);
     }
     for (const row of hostedBusy) busyIds.add(row.userId);
+
+    const viewerBusy =
+      (
+        await db
+          .select({ matchId: matchSeats.matchId })
+          .from(matchSeats)
+          .innerJoin(matches, eq(matchSeats.matchId, matches.id))
+          .where(
+            and(
+              eq(matchSeats.userId, userId),
+              inArray(matchSeats.role, ["player_a", "player_b"]),
+              stillLive(),
+            ),
+          )
+          .limit(1)
+      ).length > 0 ||
+      Boolean(
+        await db.query.matches.findFirst({
+          where: and(eq(matches.hostUserId, userId), stillLive()),
+          columns: { id: true },
+        }),
+      );
+
+    if (!viewerBusy) {
+      const openSeats = await db
+        .select({
+          matchId: matches.id,
+          hostUserId: matches.hostUserId,
+          seatUserId: matchSeats.userId,
+        })
+        .from(matches)
+        .innerJoin(matchSeats, eq(matchSeats.matchId, matches.id))
+        .where(
+          and(
+            eq(matches.observersOpen, true),
+            eq(matches.mode, "private"),
+            stillLive(),
+          ),
+        );
+      const openMatchIds = new Set(openSeats.map((row) => row.matchId));
+      const viewerSeatRows =
+        openMatchIds.size === 0
+          ? []
+          : await db
+              .select({ matchId: matchSeats.matchId })
+              .from(matchSeats)
+              .where(
+                and(
+                  eq(matchSeats.userId, userId),
+                  inArray(matchSeats.matchId, [...openMatchIds]),
+                ),
+              );
+      const viewerSeated = new Set(viewerSeatRows.map((row) => row.matchId));
+      const accepted = new Set(acceptedIds);
+      for (const row of openSeats) {
+        if (viewerSeated.has(row.matchId)) continue;
+        if (accepted.has(row.hostUserId) && !watchMatchByFriend.has(row.hostUserId)) {
+          watchMatchByFriend.set(row.hostUserId, row.matchId);
+        }
+        if (
+          row.seatUserId &&
+          accepted.has(row.seatUserId) &&
+          !watchMatchByFriend.has(row.seatUserId)
+        ) {
+          watchMatchByFriend.set(row.seatUserId, row.matchId);
+        }
+      }
+    }
   }
 
   const friends: FriendsListDto["friends"] = [];
@@ -126,6 +195,7 @@ export async function listFriends(userId: string): Promise<FriendsListDto> {
         ...publicUser,
         online: isOnline(other.lastSeenAt, now),
         busy: busyIds.has(other.id),
+        watchMatchId: watchMatchByFriend.get(other.id) ?? null,
       });
     } else if (row.requesterId === userId) {
       outgoing.push(publicUser);

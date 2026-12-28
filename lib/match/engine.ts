@@ -16,7 +16,7 @@ import { stills } from "@/lib/db/schema/stills";
 import { users } from "@/lib/db/schema/users";
 import { resolveAvatarId } from "@/lib/avatars/catalog";
 import { isOnline } from "@/lib/friends/rules";
-import { MATCH_LOBBY_TTL_MS, MATCH_MAX_ROUNDS, MATCH_MIN_STILLS, MATCH_START_HEALTH, type MatchHostRole, type MatchJoinRole, type MatchSeatRole } from "@/lib/game/match";
+import { MATCH_LOBBY_TTL_MS, MATCH_MAX_ROUNDS, MATCH_MIN_STILLS, MATCH_SPECTATOR_CAP, MATCH_START_HEALTH, type MatchHostRole, type MatchJoinRole, type MatchSeatRole } from "@/lib/game/match";
 import { MatchRoomNotifyError, matchRoomConfigured, notifyMatchRoom } from "@/lib/match/notify";
 import type { MatchCompletePayload } from "@/lib/match/protocol";
 import { stillLive } from "@/lib/match/rules";
@@ -45,7 +45,9 @@ export class MatchEngineError extends Error {
       | "catalog-too-small"
       | "not-seated"
       | "match-over"
-      | "ranked",
+      | "ranked"
+      | "observers-closed"
+      | "spectators-full",
   ) {
     super(code);
     this.name = "MatchEngineError";
@@ -300,6 +302,7 @@ async function toLobbyDto(userId: string, matchId: string): Promise<MatchLobbyDt
     status: match.status,
     hostUserId: match.hostUserId,
     hostRole: hostRoleFromSeats(match.seats, match.hostUserId),
+    observersOpen: match.observersOpen,
     youRole: youRole(userId, match),
     lobbyExpiresAt: match.lobbyExpiresAt.toISOString(),
     seats,
@@ -537,6 +540,101 @@ export async function inviteSpectator(
   return toLobbyDto(userId, matchId);
 }
 
+async function friendsWithParticipant(
+  userId: string,
+  match: {
+    hostUserId: string;
+    seats: { userId: string | null }[];
+  },
+) {
+  if (match.hostUserId !== userId && (await areFriends(userId, match.hostUserId))) {
+    return true;
+  }
+  for (const seat of match.seats) {
+    if (!seat.userId || seat.userId === userId) continue;
+    if (await areFriends(userId, seat.userId)) return true;
+  }
+  return false;
+}
+
+function acceptedSpectatorCount(
+  invites: { kind: string; status: string }[],
+) {
+  return invites.filter(
+    (invite) => invite.kind === "spectator" && invite.status === "accepted",
+  ).length;
+}
+
+export async function setObserversOpen(
+  userId: string,
+  matchId: string,
+  open: boolean,
+) {
+  const match = await expireIfNeeded(matchId);
+  if (match.status !== "lobby" && match.status !== "live") {
+    throw new MatchEngineError("match-over");
+  }
+  if (match.mode === "ranked") throw new MatchEngineError("ranked");
+  if (match.hostUserId !== userId) throw new MatchEngineError("not-host");
+  await db
+    .update(matches)
+    .set({ observersOpen: open })
+    .where(eq(matches.id, matchId));
+  return toLobbyDto(userId, matchId);
+}
+
+export async function joinAsSpectator(userId: string, matchId: string) {
+  const match = await expireIfNeeded(matchId);
+  if (match.status !== "lobby" && match.status !== "live") {
+    throw new MatchEngineError("match-over");
+  }
+  if (match.mode === "ranked") throw new MatchEngineError("ranked");
+  if (match.seats.some((seat) => seat.userId === userId)) {
+    throw new MatchEngineError("already-in-match");
+  }
+
+  const existing = match.invites.find((invite) => invite.userId === userId);
+  if (
+    existing &&
+    existing.kind === "spectator" &&
+    existing.status === "accepted"
+  ) {
+    return toLobbyDto(userId, matchId);
+  }
+  if (!match.observersOpen) throw new MatchEngineError("observers-closed");
+  if (await hasLiveMatch(userId, matchId)) {
+    throw new MatchEngineError("player-busy");
+  }
+  if (existing && existing.kind === "player" && existing.status === "pending") {
+    throw new MatchEngineError("already-in-match");
+  }
+  if (!(await friendsWithParticipant(userId, match))) {
+    throw new MatchEngineError("not-friends");
+  }
+  if (acceptedSpectatorCount(match.invites) >= MATCH_SPECTATOR_CAP) {
+    throw new MatchEngineError("spectators-full");
+  }
+
+  try {
+    await db
+      .insert(matchInvites)
+      .values({
+        matchId,
+        userId,
+        kind: "spectator",
+        status: "accepted",
+      })
+      .onConflictDoUpdate({
+        target: [matchInvites.matchId, matchInvites.userId],
+        set: { kind: "spectator", status: "accepted" },
+      });
+  } catch {
+    throw new MatchEngineError("unavailable");
+  }
+
+  return toLobbyDto(userId, matchId);
+}
+
 export async function acceptInvite(userId: string, matchId: string) {
   const match = await expireIfNeeded(matchId);
   const invite = match.invites.find(
@@ -647,7 +745,9 @@ export async function hostRemovePlayer(
 ) {
   if (userId === targetUserId) throw new MatchEngineError("not-host");
   const match = await expireIfNeeded(matchId);
-  if (match.status !== "lobby") throw new MatchEngineError("not-lobby");
+  if (match.status !== "lobby" && match.status !== "live") {
+    throw new MatchEngineError("not-lobby");
+  }
   if (match.hostUserId !== userId) throw new MatchEngineError("not-host");
   if (match.hostUserId === targetUserId) throw new MatchEngineError("not-host");
 
@@ -662,6 +762,9 @@ export async function hostRemovePlayer(
       (row.status === "pending" || row.status === "accepted"),
   );
   if (!seat && !invite) throw new MatchEngineError("not-pending");
+  if (match.status === "live" && (seat || invite?.kind !== "spectator")) {
+    throw new MatchEngineError("not-lobby");
+  }
 
   await db.transaction(async (tx) => {
     const [row] = await tx
@@ -669,7 +772,10 @@ export async function hostRemovePlayer(
       .from(matches)
       .where(eq(matches.id, matchId))
       .for("update");
-    if (!row || row.status !== "lobby") {
+    if (!row || (row.status !== "lobby" && row.status !== "live")) {
+      throw new MatchEngineError("not-lobby");
+    }
+    if (row.status === "live" && seat) {
       throw new MatchEngineError("not-lobby");
     }
     if (seat) {

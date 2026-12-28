@@ -22,6 +22,14 @@ describe("spectate private match path", () => {
       accept.indexOf("isNull(matchSeats.userId)"),
     );
     expect(accept).toContain("return toLobbyDto(userId, matchId)");
+    const join = engine.slice(
+      engine.indexOf("export async function joinAsSpectator"),
+      engine.indexOf("export async function acceptInvite"),
+    );
+    expect(join).toContain("observers-closed");
+    expect(join).toContain('status: "accepted"');
+    expect(read("components/friends/friends-page.tsx")).toContain("Watch");
+    expect(read("components/friends/friends-dock.tsx")).toContain("Watch");
     const play = read("components/match/match-play.tsx");
     expect(play).toContain("MatchWatch");
     expect(read("components/match/match-watch.tsx")).not.toContain("onLockIn");

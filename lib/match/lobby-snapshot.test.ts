@@ -9,6 +9,7 @@ const lobby: MatchLobbyDto = {
   status: "lobby",
   hostUserId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   hostRole: "player",
+  observersOpen: false,
   youRole: "player_a",
   lobbyExpiresAt: new Date().toISOString(),
   seats: [

@@ -17,7 +17,9 @@ export type MatchErrorCode =
   | "catalog-too-small"
   | "not-seated"
   | "match-over"
-  | "ranked";
+  | "ranked"
+  | "observers-closed"
+  | "spectators-full";
 
 export type MatchHomeInviteDto = {
   matchId: string;
@@ -54,6 +56,7 @@ export type MatchLobbyDto = {
   status: "lobby" | "live" | "cancelled" | "completed";
   hostUserId: string;
   hostRole: "player" | "observer";
+  observersOpen: boolean;
   youRole:
     | "player_a"
     | "player_b"

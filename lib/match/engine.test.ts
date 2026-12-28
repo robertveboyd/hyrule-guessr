@@ -65,7 +65,7 @@ describe("invitePlayer", () => {
 describe("inviteSpectator", () => {
   it("allows lobby and live, refuses ranked and seated players", () => {
     const start = engine.indexOf("export async function inviteSpectator");
-    const end = engine.indexOf("export async function acceptInvite");
+    const end = engine.indexOf("async function friendsWithParticipant");
     const body = engine.slice(start, end);
     expect(start).toBeGreaterThan(-1);
     expect(body).toContain("cannot-invite-self");
@@ -75,6 +75,36 @@ describe("inviteSpectator", () => {
     expect(body).toContain('match.status !== "live"');
     expect(body).toContain('match.mode === "ranked"');
     expect(body).toContain("hasLiveMatch");
+  });
+});
+
+describe("setObserversOpen", () => {
+  it("lets only the host open a private lobby or live match", () => {
+    const start = engine.indexOf("export async function setObserversOpen");
+    const end = engine.indexOf("export async function joinAsSpectator");
+    const body = engine.slice(start, end);
+    expect(start).toBeGreaterThan(-1);
+    expect(body).toContain("not-host");
+    expect(body).toContain('match.mode === "ranked"');
+    expect(body).toContain('match.status !== "live"');
+    expect(body).toContain("observersOpen: open");
+  });
+});
+
+describe("joinAsSpectator", () => {
+  it("accepts an open private match for a friend and refuses a closed or full room", () => {
+    const start = engine.indexOf("export async function joinAsSpectator");
+    const end = engine.indexOf("export async function acceptInvite");
+    const body = engine.slice(start, end);
+    expect(start).toBeGreaterThan(-1);
+    expect(body).toContain("observers-closed");
+    expect(body).toContain("spectators-full");
+    expect(body).toContain("MATCH_SPECTATOR_CAP");
+    expect(body).toContain('match.mode === "ranked"');
+    expect(body).toContain("friendsWithParticipant");
+    expect(body).toContain("player-busy");
+    expect(body).toContain('status: "accepted"');
+    expect(body).toContain('kind: "spectator"');
   });
 });
 

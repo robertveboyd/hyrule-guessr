@@ -1,0 +1,1 @@
+ALTER TABLE "matches" ADD COLUMN "observers_open" boolean DEFAULT false NOT NULL;

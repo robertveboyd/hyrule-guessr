@@ -9,7 +9,7 @@ import {
   lobbyCtaClassName,
 } from "@/components/lobby/lobby-shell";
 import { DuelCombatBar } from "@/components/match/duel-combat-bar";
-import { InviteMenu } from "@/components/match/match-lobby";
+import { ObserverControls } from "@/components/match/observer-controls";
 import { MatchMenu } from "@/components/match/match-menu";
 import { MatchWatch } from "@/components/match/match-watch";
 import { useFineHover } from "@/components/map/use-fine-hover";
@@ -59,11 +59,16 @@ export function MatchPlay({
   userId,
   unavailable,
   friends,
+  watchers,
   pending,
   isHost,
+  youRole,
+  observersOpen,
   onLockIn,
   onMapMoved,
   onInviteWatch,
+  onSetObserversOpen,
+  onRemoveWatch,
   onHome,
   onRetry,
 }: {
@@ -71,11 +76,16 @@ export function MatchPlay({
   userId: string;
   unavailable: boolean;
   friends: MatchLobbyDto["friends"];
+  watchers: MatchLobbyDto["invites"];
   pending: boolean;
   isHost: boolean;
+  youRole: MatchLobbyDto["youRole"];
+  observersOpen: boolean;
   onLockIn: (point: GamePoint) => void;
   onMapMoved: (view: MatchViewport) => void;
   onInviteWatch: (friendId: string) => void;
+  onSetObserversOpen: (open: boolean) => void;
+  onRemoveWatch: (userId: string) => void;
   onHome: () => void;
   onRetry?: () => void;
 }) {
@@ -257,18 +267,19 @@ export function MatchPlay({
         snapshot={snapshot}
         unavailable={unavailable}
         friends={friends}
+        watchers={watchers}
         pending={pending}
         isHost={isHost}
+        youRole={youRole}
+        observersOpen={observersOpen}
         onHome={onHome}
         onRetry={onRetry}
         onInviteWatch={onInviteWatch}
+        onSetObserversOpen={onSetObserversOpen}
+        onRemoveWatch={onRemoveWatch}
       />
     );
   }
-
-  const watchInviteable = friends.filter(
-    (friend) => friend.online && !friend.busy,
-  );
 
   return (
     <div className="relative h-svh overflow-hidden bg-black">
@@ -297,18 +308,19 @@ export function MatchPlay({
 
       <MatchMenu onHome={onHome} />
 
-      {isHost && watchInviteable.length > 0 ? (
-        <div className="absolute top-3 left-14 z-30">
-          <InviteMenu
-            friends={watchInviteable}
-            pending={pending}
-            tone="p1"
-            label="Invite to watch"
-            keepLabel
-            onInvite={onInviteWatch}
-          />
-        </div>
-      ) : null}
+      <ObserverControls
+        canHost={isHost}
+        youRole={youRole}
+        observersOpen={observersOpen}
+        watchers={watchers}
+        friends={friends}
+        pending={pending}
+        openPending={pending}
+        removePending={() => pending}
+        onInvite={onInviteWatch}
+        onSetObserversOpen={onSetObserversOpen}
+        onRemove={onRemoveWatch}
+      />
 
       {snapshot.phase === "betweenRounds" && verdict ? (
         <div className="pointer-events-none absolute top-14 left-1/2 z-30 w-max max-w-[calc(100%-7rem)] -translate-x-1/2 rounded-md border border-amber/40 bg-hud px-4 py-2 text-center">
@@ -324,7 +336,7 @@ export function MatchPlay({
         </div>
       ) : null}
 
-      <div className="pointer-events-none absolute top-3 right-3 z-30 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
+      <div className="pointer-events-none absolute top-3 right-12 z-30 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
         <div className="flex items-start gap-4">
           <div className="w-14 text-right">
             <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.14em] text-foreground/70">

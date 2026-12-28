@@ -17,6 +17,8 @@ describe("listFriends", () => {
     expect(start).toBeGreaterThan(-1);
     expect(body).toContain("stillLive");
     expect(body).toContain("busy: busyIds.has(other.id)");
+    expect(body).toContain("watchMatchId: watchMatchByFriend.get(other.id) ?? null");
+    expect(body).toContain("observersOpen, true");
   });
 });
 

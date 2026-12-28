@@ -18,6 +18,7 @@ import {
   invitePlayerAction,
   inviteSpectatorAction,
   leaveMatchAction,
+  setObserversOpenAction,
   startMatchAction,
 } from "@/lib/match/actions";
 import { connectMatchRoom, type MatchRoomSend } from "@/lib/match/connect-match-room";
@@ -228,6 +229,27 @@ export function MatchPage({
     }
   }
 
+  async function setOpenObservers(open: boolean) {
+    setPending(true);
+    setMessage(null);
+    try {
+      const result = await setObserversOpenAction(
+        readSessionId(),
+        matchId,
+        open,
+      );
+      if (!result.ok) {
+        fail(result.code);
+        return;
+      }
+      commitLobby(result.data);
+    } catch {
+      setMessage(MATCH_UNEXPECTED_MESSAGE);
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function accept() {
     setPending(true);
     setMessage(null);
@@ -348,11 +370,20 @@ export function MatchPage({
         userId={userId}
         unavailable={unavailable}
         friends={watchFriends}
+        watchers={(lobby?.invites ?? []).filter(
+          (invite) =>
+            invite.kind === "spectator" &&
+            (invite.status === "pending" || invite.status === "accepted"),
+        )}
         pending={pending}
         isHost={lobby?.hostUserId === userId}
+        youRole={lobby?.youRole ?? "none"}
+        observersOpen={Boolean(lobby?.observersOpen)}
         onLockIn={(point) => sendRef.current("lockIn", point)}
         onMapMoved={(view) => sendRef.current("mapMoved", view)}
         onInviteWatch={(friendId) => void inviteWatch(friendId)}
+        onSetObserversOpen={(open) => void setOpenObservers(open)}
+        onRemoveWatch={(targetUserId) => void remove(targetUserId)}
         onHome={() => router.push("/")}
         onRetry={retryRoom}
       />
@@ -423,6 +454,7 @@ export function MatchPage({
       message={message}
       onInvite={(friendId) => void invite(friendId)}
       onInviteWatch={(friendId) => void inviteWatch(friendId)}
+      onSetObserversOpen={(open) => void setOpenObservers(open)}
       onAccept={() => void accept()}
       onDecline={() => void decline()}
       onStart={() => void start()}

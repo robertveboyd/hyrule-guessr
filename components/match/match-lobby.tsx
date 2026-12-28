@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Eye, Loader2, Plus } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 
 import { AccountMenu } from "@/components/lobby/account-menu";
 import { StatusLine } from "@/components/lobby/lobby-shell";
+import { ObserverControls } from "@/components/match/observer-controls";
 import { Button } from "@/components/ui/button";
 import { RoundTimer } from "@/components/practice/round-timer";
 import { avatarPortraitSrc } from "@/lib/avatars/catalog";
@@ -18,29 +19,48 @@ type SeatView = {
   invite: MatchLobbyDto["invites"][number] | null;
 };
 
+const seatColumnWidthClassName =
+  "w-[min(100%,calc(min(26.6667rem,calc((100vw-2rem)*5/6),calc(100svh-19.5rem))*6/5))] sm:w-[min(100%,calc(min(26.6667rem,calc((100vw-3rem)*5/6),calc(100svh-19.5rem))*6/5))]";
+const seatRowHeightClassName =
+  "h-[min(26.6667rem,calc((100vw-2rem)*5/6),calc(100svh-19.5rem))] sm:h-[min(26.6667rem,calc((100vw-3rem)*5/6),calc(100svh-19.5rem))]";
+
 function VersusFrame({
   expiry,
+  corner,
   children,
   footer,
 }: {
   expiry?: ReactNode;
+  corner?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-svh flex-1 flex-col px-4 pt-16 pb-20 sm:px-6">
+    <div className="relative flex h-svh min-h-0 flex-1 flex-col px-4 pt-16 pb-20 sm:px-6">
       <AccountMenu />
-      <h1 className="text-center font-heading text-4xl sm:text-5xl">Versus</h1>
-      <div className="mt-2 flex h-8 items-center justify-center gap-2 text-xs tracking-[0.14em] text-muted-foreground uppercase">
+      {corner}
+      <h1 className="sr-only">Versus</h1>
+      <div className="flex h-8 shrink-0 items-center justify-center gap-2 text-xs tracking-[0.14em] text-muted-foreground uppercase">
         {expiry}
       </div>
-      <div className="relative mx-auto mt-4 flex aspect-[6/5] w-full max-w-lg flex-row gap-3">
-        {children}
-        <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber/50 bg-slate/85 font-heading text-lg text-amber shadow-[0_8px_30px_rgb(0_0_0_/_.5)] sm:size-16 sm:text-xl">
-          VS
+      <div className="mx-auto mt-3 flex min-h-0 w-full max-w-lg flex-1 flex-col items-center">
+        <div className={cn("flex min-h-0 max-w-full flex-1 flex-col", seatColumnWidthClassName)}>
+          <div className="flex min-h-0 w-full flex-1 items-start justify-center">
+            <div
+              className={cn(
+                "relative flex aspect-[6/5] w-full flex-row gap-3",
+                seatRowHeightClassName,
+              )}
+            >
+              {children}
+              <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-amber/50 bg-slate/85 font-heading text-lg text-amber shadow-[0_8px_30px_rgb(0_0_0_/_.5)] sm:size-16 sm:text-xl">
+                VS
+              </div>
+            </div>
+          </div>
+          <div className="flex w-full shrink-0 flex-col items-center">{footer}</div>
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-lg flex-col items-center">{footer}</div>
     </div>
   );
 }
@@ -61,7 +81,7 @@ function SeatPanel({
   return (
     <div
       className={cn(
-        "relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-[0_12px_40px_rgb(0_0_0_/_.35)]",
+        "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-[0_12px_40px_rgb(0_0_0_/_.35)]",
         tone === "p1"
           ? you
             ? "border-p1"
@@ -82,7 +102,9 @@ function SeatPanel({
         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate via-slate/50 to-slate/10"
         aria-hidden
       />
-      <div className="relative mt-auto px-3 pt-16 pb-4 sm:px-5 sm:pb-5">{children}</div>
+      <div className="relative mt-auto min-h-0 overflow-y-auto px-3 pt-16 pb-4 sm:px-5 sm:pb-5">
+        {children}
+      </div>
       {pending ? (
         <div className="absolute inset-0 z-20 flex items-center justify-center" role="status">
           <Loader2 className="size-6 animate-spin text-amber" aria-hidden />
@@ -98,7 +120,6 @@ export function MatchLobbyLoading() {
     <VersusFrame
       footer={
         <>
-          <div className="mt-4 h-11 w-full" />
           <StatusLine />
           <div className="mt-2 flex w-full flex-col items-center gap-2">
             <div className="flex h-12 w-full items-center justify-center" role="status">
@@ -124,6 +145,7 @@ export function MatchLobby({
   message,
   onInvite,
   onInviteWatch,
+  onSetObserversOpen,
   onAccept,
   onDecline,
   onStart,
@@ -138,6 +160,7 @@ export function MatchLobby({
   message: string | null;
   onInvite: (friendId: string) => void;
   onInviteWatch: (friendId: string) => void;
+  onSetObserversOpen: (open: boolean) => void;
   onAccept: () => void;
   onDecline: () => void;
   onStart: () => void;
@@ -170,9 +193,6 @@ export function MatchLobby({
     (invite) =>
       invite.kind === "spectator" &&
       (invite.status === "pending" || invite.status === "accepted"),
-  );
-  const watchInviteable = inviteable.filter(
-    (friend) => friend.online && !friend.busy,
   );
   let pendingCursor = 0;
   const cards: SeatView[] = playerSeats.map((seat) => {
@@ -227,23 +247,27 @@ export function MatchLobby({
           />
         </>
       }
+      corner={
+        <ObserverControls
+          canHost={isHost && !invitee}
+          youRole={lobby.youRole}
+          observersOpen={lobby.observersOpen}
+          watchers={watchers}
+          friends={inviteable}
+          pending={busy("watch")}
+          openPending={busy("open")}
+          removePending={(watcherId) => busy(`remove:${watcherId}`)}
+          onInvite={(friendId) => run("watch", () => onInviteWatch(friendId))}
+          onSetObserversOpen={(open) =>
+            run("open", () => onSetObserversOpen(open))
+          }
+          onRemove={(watcherId) =>
+            run(`remove:${watcherId}`, () => onRemove(watcherId))
+          }
+        />
+      }
       footer={
         <>
-          <WatchRow
-            isHost={isHost}
-            invitee={invitee}
-            youRole={lobby.youRole}
-            watchers={watchers}
-            watchInviteable={watchInviteable}
-            inviteableCount={inviteable.length}
-            someoneBusy={inviteable.some((friend) => friend.online && friend.busy)}
-            pending={busy("watch")}
-            removePending={(watcherId) => busy(`remove:${watcherId}`)}
-            onInvite={(friendId) => run("watch", () => onInviteWatch(friendId))}
-            onRemove={(watcherId) =>
-              run(`remove:${watcherId}`, () => onRemove(watcherId))
-            }
-          />
           <StatusLine tone={message || unavailable ? "danger" : "muted"}>
             {message
               ? message
@@ -355,194 +379,6 @@ export function MatchLobby({
         />
       ) : null}
     </VersusFrame>
-  );
-}
-
-function WatchRow({
-  isHost,
-  invitee,
-  youRole,
-  watchers,
-  watchInviteable,
-  inviteableCount,
-  someoneBusy,
-  pending,
-  removePending,
-  onInvite,
-  onRemove,
-}: {
-  isHost: boolean;
-  invitee: boolean;
-  youRole: MatchLobbyDto["youRole"];
-  watchers: MatchLobbyDto["invites"];
-  watchInviteable: MatchLobbyDto["friends"];
-  inviteableCount: number;
-  someoneBusy: boolean;
-  pending: boolean;
-  removePending: (userId: string) => boolean;
-  onInvite: (friendId: string) => void;
-  onRemove: (userId: string) => void;
-}) {
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [namesOpen, setNamesOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const canHost = isHost && !invitee;
-  const canAdd = canHost && watchInviteable.length > 0;
-  const hint =
-    canHost && !canAdd
-      ? openSeatInviteHint({
-          hasFriends: inviteableCount > 0,
-          freeOnline: false,
-          onlineBusy: someoneBusy,
-        })
-      : null;
-  const watchingCount = watchers.filter(
-    (watcher) => watcher.status === "accepted",
-  ).length;
-  const countLabel =
-    watchingCount === 0
-      ? "No observers"
-      : watchingCount === 1
-        ? "1 observer"
-        : `${watchingCount} observers`;
-  const menuOpen = inviteOpen || namesOpen;
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (rootRef.current?.contains(event.target as Node)) return;
-      setInviteOpen(false);
-      setNamesOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setInviteOpen(false);
-        setNamesOpen(false);
-      }
-    };
-    window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
-
-  return (
-    <div
-      ref={rootRef}
-      className="relative mt-4 flex h-11 w-full items-center justify-between gap-3"
-    >
-      <div
-        className="relative min-w-0"
-        onMouseEnter={() => {
-          if (watchers.length === 0) return;
-          setInviteOpen(false);
-          setNamesOpen(true);
-        }}
-        onMouseLeave={() => setNamesOpen(false)}
-      >
-        <button
-          type="button"
-          className="max-w-full truncate text-sm text-muted-foreground hover:text-foreground"
-          aria-expanded={namesOpen}
-          aria-haspopup={watchers.length > 0 ? "true" : undefined}
-          onClick={() => {
-            if (watchers.length === 0) return;
-            setInviteOpen(false);
-            setNamesOpen((value) => !value);
-          }}
-          onFocus={() => {
-            if (watchers.length === 0) return;
-            setInviteOpen(false);
-            setNamesOpen(true);
-          }}
-        >
-          {youRole === "spectator" ? `Watching · ${countLabel}` : countLabel}
-        </button>
-        {namesOpen && watchers.length > 0 ? (
-          <div
-            role="menu"
-            className="absolute top-full left-0 z-30 -mt-1 min-w-44 pt-1"
-          >
-            <div className="max-h-44 overflow-y-auto rounded-xl border border-amber/40 bg-hud py-1 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]">
-            {watchers.map((watcher) => (
-              <div
-                key={watcher.userId}
-                className="flex items-center justify-between gap-3 px-3 py-2"
-              >
-                <span className="min-w-0 truncate text-sm">
-                  {watcher.username}
-                  {watcher.status === "pending" ? (
-                    <span className="text-muted-foreground"> · invited</span>
-                  ) : null}
-                </span>
-                {canHost ? (
-                  <button
-                    type="button"
-                    className="shrink-0 cursor-pointer text-sm text-danger disabled:opacity-50"
-                    disabled={removePending(watcher.userId)}
-                    onClick={() => onRemove(watcher.userId)}
-                  >
-                    {watcher.status === "pending" ? "Cancel" : "Remove"}
-                  </button>
-                ) : null}
-              </div>
-            ))}
-            </div>
-          </div>
-        ) : null}
-      </div>
-      {canHost ? (
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            className="relative flex size-11 cursor-pointer items-center justify-center rounded-xl border border-amber/40 bg-hud text-foreground hover:border-amber disabled:opacity-50"
-            aria-label="Invite an observer"
-            aria-expanded={inviteOpen}
-            aria-haspopup="menu"
-            disabled={pending}
-            onClick={() => {
-              setNamesOpen(false);
-              setInviteOpen((value) => !value);
-            }}
-          >
-            <Eye className="size-5" aria-hidden />
-            <span className="absolute right-1 bottom-1 flex size-4 items-center justify-center rounded-full bg-amber text-slate">
-              <Plus className="size-3" aria-hidden />
-            </span>
-          </button>
-          {inviteOpen ? (
-            <div
-              role="menu"
-              className="absolute top-full right-0 z-30 mt-1 max-h-44 w-52 overflow-y-auto rounded-xl border border-amber/40 bg-hud py-1 shadow-[0_8px_40px_rgb(0_0_0_/_.55)]"
-            >
-              {canAdd
-                ? watchInviteable.map((friend) => (
-                    <button
-                      key={friend.id}
-                      type="button"
-                      role="menuitem"
-                      className="block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
-                      disabled={pending}
-                      onClick={() => {
-                        setInviteOpen(false);
-                        onInvite(friend.id);
-                      }}
-                    >
-                      {friend.username}
-                    </button>
-                  ))
-                : (
-                    <p className="px-3 py-2 text-sm text-muted-foreground">
-                      {hint ?? "No friends online"}
-                    </p>
-                  )}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
   );
 }
 

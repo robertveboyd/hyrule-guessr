@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Ellipsis, Loader2 } from "lucide-react";
 
 import { FriendAvatar } from "@/components/friends/friend-avatar";
@@ -11,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sendToLogin } from "@/lib/auth/send-to-login";
 import { readSessionId } from "@/lib/auth/session-storage";
+import { joinAsSpectatorAction } from "@/lib/match/actions";
+import { MATCH_UNEXPECTED_MESSAGE, matchErrorMessage } from "@/lib/match/error-copy";
 import {
   acceptFriendAction,
   listFriendsAction,
@@ -46,6 +49,7 @@ function relationLabel(relation: FriendRelation) {
 }
 
 export function FriendsPage() {
+  const router = useRouter();
   const match = useMatchHome();
   const [list, setList] = useState<FriendsListDto | null>(null);
   const [query, setQuery] = useState("");
@@ -194,6 +198,31 @@ export function FriendsPage() {
       window.removeEventListener("keydown", onKey);
     };
   }, [menuId, showPanel]);
+
+  async function watchMatch(friendId: string, matchId: string) {
+    const key = `watch:${friendId}`;
+    if (pendingRef.current.has(key)) return;
+    pendingRef.current.add(key);
+    setPendingKeys(new Set(pendingRef.current));
+    setMessage(null);
+    try {
+      const result = await joinAsSpectatorAction(session(), matchId);
+      if (!result.ok) {
+        if (result.code === "forbidden") {
+          sendToLogin();
+          return;
+        }
+        setMessage(matchErrorMessage(result.code));
+        return;
+      }
+      router.push(`/match/${matchId}`);
+    } catch {
+      setMessage(MATCH_UNEXPECTED_MESSAGE);
+    } finally {
+      pendingRef.current.delete(key);
+      setPendingKeys(new Set(pendingRef.current));
+    }
+  }
 
   async function run(
     key: string,
@@ -398,7 +427,12 @@ export function FriendsPage() {
                 user={user}
                 open={menuId === user.id}
                 confirming={confirmId === user.id}
+                watchPending={pendingKeys.has(`watch:${user.id}`)}
                 removePending={pendingKeys.has(`remove:${user.id}`)}
+                onWatch={() => {
+                  if (!user.watchMatchId) return;
+                  void watchMatch(user.id, user.watchMatchId);
+                }}
                 onToggle={() => {
                   setMenuId((current) => (current === user.id ? null : user.id));
                   setConfirmId(null);
@@ -427,7 +461,9 @@ function FriendRow({
   user,
   open,
   confirming,
+  watchPending,
   removePending,
+  onWatch,
   onToggle,
   onAsk,
   onCancel,
@@ -436,7 +472,9 @@ function FriendRow({
   user: FriendRowDto;
   open: boolean;
   confirming: boolean;
+  watchPending: boolean;
   removePending: boolean;
+  onWatch: () => void;
   onToggle: () => void;
   onAsk: () => void;
   onCancel: () => void;
@@ -455,6 +493,17 @@ function FriendRow({
         />
         <span className="truncate">{user.username}</span>
       </span>
+      <span className="flex shrink-0 items-center gap-1">
+      {user.watchMatchId ? (
+        <button
+          type="button"
+          className="cursor-pointer px-2 text-sm text-foreground hover:text-amber disabled:opacity-50"
+          disabled={watchPending}
+          onClick={onWatch}
+        >
+          Watch
+        </button>
+      ) : null}
       <Button
         type="button"
         variant="ghost"
@@ -466,6 +515,7 @@ function FriendRow({
       >
         <Ellipsis />
       </Button>
+      </span>
       {open ? (
         <div
           role="menu"

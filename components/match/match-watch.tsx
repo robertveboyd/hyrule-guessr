@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 
 import { DuelCombatBar, formatMultiplier } from "@/components/match/duel-combat-bar";
-import { InviteMenu } from "@/components/match/match-lobby";
+import { ObserverControls } from "@/components/match/observer-controls";
 import { MatchMenu } from "@/components/match/match-menu";
 import { StillFrame } from "@/components/practice/still-frame";
 import { RoundTimer, useRemainingMs } from "@/components/practice/round-timer";
@@ -77,20 +77,30 @@ export function MatchWatch({
   snapshot,
   unavailable,
   friends,
+  watchers,
   pending,
   isHost,
+  youRole,
+  observersOpen,
   onHome,
   onRetry,
   onInviteWatch,
+  onSetObserversOpen,
+  onRemoveWatch,
 }: {
   snapshot: MatchSnapshot;
   unavailable: boolean;
   friends: MatchLobbyDto["friends"];
+  watchers: MatchLobbyDto["invites"];
   pending: boolean;
   isHost: boolean;
+  youRole: MatchLobbyDto["youRole"];
+  observersOpen: boolean;
   onHome: () => void;
   onRetry?: () => void;
   onInviteWatch: (friendId: string) => void;
+  onSetObserversOpen: (open: boolean) => void;
+  onRemoveWatch: (userId: string) => void;
 }) {
   const endsAtIso = snapshot.endsAt
     ? new Date(snapshot.endsAt).toISOString()
@@ -123,10 +133,6 @@ export function MatchWatch({
         playerBName: snapshot.playerB.username ?? "B",
       })
     : null;
-  const watchInviteable = friends.filter(
-    (friend) => friend.online && !friend.busy,
-  );
-
   return (
     <div className="relative flex h-svh flex-col overflow-hidden bg-black">
       {urgent ? (
@@ -139,20 +145,21 @@ export function MatchWatch({
 
       <MatchMenu onHome={onHome} />
 
-      {isHost && watchInviteable.length > 0 ? (
-        <div className="absolute top-3 left-14 z-30">
-          <InviteMenu
-            friends={watchInviteable}
-            pending={pending}
-            tone="p1"
-            label="Invite to watch"
-            keepLabel
-            onInvite={onInviteWatch}
-          />
-        </div>
-      ) : null}
+      <ObserverControls
+        canHost={isHost}
+        youRole={youRole}
+        observersOpen={observersOpen}
+        watchers={watchers}
+        friends={friends}
+        pending={pending}
+        openPending={pending}
+        removePending={() => pending}
+        onInvite={onInviteWatch}
+        onSetObserversOpen={onSetObserversOpen}
+        onRemove={onRemoveWatch}
+      />
 
-      <div className="pointer-events-none absolute top-3 right-3 z-30 flex items-center gap-3 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
+      <div className="pointer-events-none absolute top-3 right-12 z-30 flex items-center gap-3 rounded-md border border-amber/40 bg-hud px-3 py-1.5">
         {timerHint ? <p className={hudKickerClass}>{timerHint}</p> : null}
         <p className={hudValueClass}>
           {snapshot.roundIndex}/{snapshot.roundCount}

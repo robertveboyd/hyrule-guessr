@@ -15,7 +15,9 @@ import {
   hostRemovePlayer,
   invitePlayer,
   inviteSpectator,
+  joinAsSpectator,
   leaveMatch,
+  setObserversOpen,
   startMatch,
 } from "@/lib/match/engine";
 import type { MatchErrorCode, MatchHomeDto, MatchLobbyDto } from "@/lib/match/types";
@@ -80,6 +82,29 @@ export async function invitePlayerAction(
   if (!id || !friend) return { ok: false, code: "not-found" };
   return withExclusive(clientSessionId, (userId) =>
     invitePlayer(userId, id, friend),
+  );
+}
+
+export async function setObserversOpenAction(
+  clientSessionId: string | null,
+  matchId: string,
+  open: boolean,
+): Promise<MatchActionResult<MatchLobbyDto>> {
+  const id = parseId(matchId);
+  if (!id) return { ok: false, code: "not-found" };
+  return withExclusive(clientSessionId, (userId) =>
+    setObserversOpen(userId, id, open),
+  );
+}
+
+export async function joinAsSpectatorAction(
+  clientSessionId: string | null,
+  matchId: string,
+): Promise<MatchActionResult<MatchLobbyDto>> {
+  const id = parseId(matchId);
+  if (!id) return { ok: false, code: "not-found" };
+  return withExclusive(clientSessionId, (userId) =>
+    joinAsSpectator(userId, id),
   );
 }
 

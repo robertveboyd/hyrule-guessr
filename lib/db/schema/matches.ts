@@ -1,5 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
+  boolean,
   doublePrecision,
   integer,
   pgEnum,
@@ -58,6 +59,7 @@ export const matches = pgTable("matches", {
   hostUserId: uuid("host_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
+  observersOpen: boolean("observers_open").notNull().default(false),
   lobbyExpiresAt: timestamp("lobby_expires_at", { withTimezone: true }).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }),
   endedAt: timestamp("ended_at", { withTimezone: true }),
