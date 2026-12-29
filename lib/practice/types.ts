@@ -6,7 +6,8 @@ export type PracticeErrorCode =
   | "no-run"
   | "must-lock-in"
   | "invalid-guess"
-  | "invalid-mode";
+  | "invalid-mode"
+  | "invalid-seed";
 
 export type GamePointDto = { x: number; z: number };
 

@@ -55,6 +55,7 @@ export function ModePanel({
   disabled = false,
   pending = false,
   locked = false,
+  corner,
 }: {
   title: string;
   description?: string;
@@ -64,6 +65,7 @@ export function ModePanel({
   disabled?: boolean;
   pending?: boolean;
   locked?: boolean;
+  corner?: ReactNode;
 }) {
   const inactive = disabled || locked;
   const className = cn(
@@ -106,17 +108,43 @@ export function ModePanel({
     </>
   );
 
-  if (href && !inactive) {
+  if (!corner) {
+    if (href && !inactive) {
+      return (
+        <Link href={href} className={className}>
+          {body}
+        </Link>
+      );
+    }
     return (
-      <Link href={href} className={className}>
+      <button
+        type="button"
+        className={className}
+        disabled={inactive}
+        onClick={onClick}
+      >
         {body}
-      </Link>
+      </button>
     );
   }
 
   return (
-    <button type="button" className={className} disabled={inactive} onClick={onClick}>
+    <div className={className}>
       {body}
-    </button>
+      {href && !inactive ? (
+        <Link href={href} className="absolute inset-0" aria-label={title} />
+      ) : (
+        <button
+          type="button"
+          className="absolute inset-0"
+          disabled={inactive}
+          aria-label={title}
+          onClick={onClick}
+        />
+      )}
+      <div className="absolute top-3 right-3 z-20 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-90">
+        {corner}
+      </div>
+    </div>
   );
 }

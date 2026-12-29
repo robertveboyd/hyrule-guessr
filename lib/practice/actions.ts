@@ -56,10 +56,13 @@ export async function loadPracticeAction(
 export async function startPracticeAction(
   clientSessionId: string | null,
   mode: string,
+  seed?: string | null,
 ): Promise<PracticeActionResult<PlayDto>> {
   const parsed = parseMode(mode);
   if (!parsed) return { ok: false, code: "invalid-mode" };
-  return withExclusive(clientSessionId, (userId) => startPractice(userId, parsed));
+  return withExclusive(clientSessionId, (userId) =>
+    startPractice(userId, parsed, seed),
+  );
 }
 
 export async function submitPracticeGuessAction(

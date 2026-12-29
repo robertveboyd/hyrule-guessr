@@ -14,7 +14,10 @@ import {
 import { clampToMainField } from "@/lib/game/crs";
 import { scoreGuess } from "@/lib/game/score";
 
+import { catalogSizeFromIndexes } from "./catalog-size";
 import { toClosedRoundDto, toOpenRoundDto, toSummaryDto } from "./dto";
+import { PracticeSeedError } from "./seed";
+import { stillsForPracticeSeed } from "./seeded-stills";
 import { isFiniteGuess, submitDecision } from "./submit-decision";
 import type { PlayDto, PracticeHomeDto } from "./types";
 
@@ -24,7 +27,8 @@ export class PracticeEngineError extends Error {
       | "catalog-too-small"
       | "no-run"
       | "must-lock-in"
-      | "invalid-guess",
+      | "invalid-guess"
+      | "invalid-seed",
   ) {
     super(code);
     this.name = "PracticeEngineError";
@@ -184,15 +188,11 @@ export async function loadPractice(userId: string): Promise<PlayDto> {
 export async function startPractice(
   userId: string,
   mode: SpRunMode,
+  seed?: string | null,
 ): Promise<PlayDto> {
-  const picked = await db
-    .select({ id: stills.id })
-    .from(stills)
-    .orderBy(sql`random()`)
-    .limit(SP_ROUND_COUNT);
-  if (picked.length < SP_ROUND_COUNT) {
-    throw new PracticeEngineError("catalog-too-small");
-  }
+  const picked = seed?.trim()
+    ? await pickSeededStills(seed)
+    : await pickRandomStills();
 
   try {
     await createPracticeRun(userId, mode, picked);
@@ -203,6 +203,36 @@ export async function startPractice(
 
   const run = await requireRun(userId);
   return toPlay(run, currentRound(run));
+}
+
+async function pickRandomStills(): Promise<{ id: string }[]> {
+  const picked = await db
+    .select({ id: stills.id })
+    .from(stills)
+    .orderBy(sql`random()`)
+    .limit(SP_ROUND_COUNT);
+  if (picked.length < SP_ROUND_COUNT) {
+    throw new PracticeEngineError("catalog-too-small");
+  }
+  return picked;
+}
+
+async function pickSeededStills(seed: string): Promise<{ id: string }[]> {
+  const catalog = await db
+    .select({ id: stills.id, catalogIndex: stills.catalogIndex })
+    .from(stills);
+  if (catalog.length < SP_ROUND_COUNT) {
+    throw new PracticeEngineError("catalog-too-small");
+  }
+  try {
+    catalogSizeFromIndexes(catalog.map((row) => row.catalogIndex));
+    return stillsForPracticeSeed(seed, catalog);
+  } catch (error) {
+    if (error instanceof PracticeSeedError) {
+      throw new PracticeEngineError("invalid-seed");
+    }
+    throw error;
+  }
 }
 
 async function createPracticeRun(

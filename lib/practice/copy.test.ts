@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   formatRevealDistance,
   mapEnlargeHint,
+  PRACTICE_SEED_OPEN,
+  PRACTICE_SEED_TITLE,
   practiceRevealContinueLabel,
   timedMissHint,
 } from "./copy";
@@ -29,6 +31,13 @@ describe("practiceRevealContinueLabel", () => {
     expect(practiceRevealContinueLabel(1, 5)).toBe("Next round");
     expect(practiceRevealContinueLabel(4, 5)).toBe("Next round");
     expect(practiceRevealContinueLabel(5, 5)).toBe("See results");
+  });
+});
+
+describe("practice seed copy", () => {
+  it("names the hidden seed control and modal", () => {
+    expect(PRACTICE_SEED_OPEN).toBe("Enter practice seed");
+    expect(PRACTICE_SEED_TITLE).toBe("Seed");
   });
 });
 

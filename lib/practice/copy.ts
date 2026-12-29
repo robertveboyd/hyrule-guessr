@@ -19,6 +19,11 @@ export function practiceRevealContinueLabel(
   return roundIndex >= roundCount ? "See results" : "Next round";
 }
 
+export const PRACTICE_SEED_TITLE = "Seed";
+export const PRACTICE_SEED_START = "Start";
+export const PRACTICE_SEED_CANCEL = "Cancel";
+export const PRACTICE_SEED_OPEN = "Enter practice seed";
+
 export function formatRevealDistance(meters: number | null): string {
   if (meters === null) return "—";
   return `${meters.toLocaleString("en-US")} m away`;

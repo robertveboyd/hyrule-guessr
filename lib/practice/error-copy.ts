@@ -15,6 +15,8 @@ export function practiceErrorMessage(code: PracticeErrorCode): string {
       return "That pin is not valid.";
     case "invalid-mode":
       return "Choose Casual or Timed.";
+    case "invalid-seed":
+      return "That practice seed is not valid.";
     case "forbidden":
       return "This tab is no longer the active session.";
   }

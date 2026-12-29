@@ -9,6 +9,8 @@ import { useReportHomeReady } from "@/components/lobby/home-ready";
 import { lobbyCtaClassName } from "@/components/lobby/lobby-shell";
 import { MatchInviteOverlay } from "@/components/match/match-invite-overlay";
 import { useMatchHome } from "@/components/match/use-match-home";
+import { PracticeSeedModal } from "@/components/practice/practice-seed-modal";
+import { SeedIcon } from "@/components/practice/seed-icon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { sendToLogin } from "@/lib/auth/send-to-login";
@@ -19,6 +21,7 @@ import {
   loadPracticeHomeAction,
   startPracticeAction,
 } from "@/lib/practice/actions";
+import { PRACTICE_SEED_OPEN } from "@/lib/practice/copy";
 import {
   PRACTICE_UNEXPECTED_MESSAGE,
   practiceErrorMessage,
@@ -46,7 +49,12 @@ export function PracticeHome() {
   );
   const [home, setHome] = useState<PracticeHomeDto | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [pending, setPending] = useState<"play" | "versus" | null>(null);
+  const [pending, setPending] = useState<"play" | "versus" | "seed" | null>(
+    null,
+  );
+  const [seedOpen, setSeedOpen] = useState(false);
+  const [seedValue, setSeedValue] = useState("");
+  const [seedError, setSeedError] = useState<string | null>(null);
   const pendingRef = useRef(false);
   const aliveRef = useRef(true);
   const match = useMatchHome();
@@ -98,32 +106,57 @@ export function PracticeHome() {
     };
   }, [consumeHome]);
 
-  async function start() {
+  async function start(seed?: string) {
     if (pendingRef.current) return;
+    const nextSeed = seed?.trim() ? seed : undefined;
+    if (seed !== undefined && !nextSeed) {
+      setSeedError(practiceErrorMessage("invalid-seed"));
+      return;
+    }
     pendingRef.current = true;
-    setPending("play");
+    setPending(nextSeed ? "seed" : "play");
     setMessage(null);
+    setSeedError(null);
     let started = false;
     try {
-      const result = await startPracticeAction(readSessionId(), "casual");
+      const result = await startPracticeAction(
+        readSessionId(),
+        "casual",
+        nextSeed,
+      );
       if (!result.ok) {
         if (result.code === "forbidden") {
           sendToLogin();
           return;
         }
-        setMessage(practiceErrorMessage(result.code));
+        const nextMessage = practiceErrorMessage(result.code);
+        if (nextSeed) setSeedError(nextMessage);
+        else setMessage(nextMessage);
         return;
       }
       started = true;
       router.push("/play");
     } catch {
-      setMessage(PRACTICE_UNEXPECTED_MESSAGE);
+      if (nextSeed) setSeedError(PRACTICE_UNEXPECTED_MESSAGE);
+      else setMessage(PRACTICE_UNEXPECTED_MESSAGE);
     } finally {
       if (!started) {
         pendingRef.current = false;
         setPending(null);
       }
     }
+  }
+
+  function openSeed() {
+    if (pendingRef.current) return;
+    setSeedError(null);
+    setSeedOpen(true);
+  }
+
+  function closeSeed() {
+    if (pendingRef.current) return;
+    setSeedOpen(false);
+    setSeedError(null);
   }
 
   async function versus() {
@@ -195,6 +228,15 @@ export function PracticeHome() {
   return (
     <>
       {inviteOverlay}
+      <PracticeSeedModal
+        open={seedOpen}
+        value={seedValue}
+        error={seedError}
+        pending={pending === "seed"}
+        onChange={setSeedValue}
+        onClose={closeSeed}
+        onSubmit={() => void start(seedValue)}
+      />
       <HomeFrame
         status={error ?? (rejoin ? "Finish or leave your match first." : null)}
         statusTone={error ? "danger" : "muted"}
@@ -205,6 +247,17 @@ export function PracticeHome() {
           disabled={Boolean(rejoin) || blocked}
           pending={pending === "play"}
           onClick={() => void start()}
+          corner={
+            <button
+              type="button"
+              className="rounded-full bg-slate/80 p-1 text-[#e0b33a] shadow-[0_2px_12px_rgb(0_0_0_/_0.65)] hover:bg-slate focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber disabled:pointer-events-none"
+              aria-label={PRACTICE_SEED_OPEN}
+              disabled={Boolean(rejoin) || blocked}
+              onClick={openSeed}
+            >
+              <SeedIcon className="size-7" />
+            </button>
+          }
         />
         <ModePanel
           title="Versus"
