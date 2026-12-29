@@ -18,6 +18,7 @@ import { sendToLogin } from "@/lib/auth/send-to-login";
 import { readSessionId } from "@/lib/auth/session-storage";
 import type { GamePoint } from "@/lib/game/crs";
 import { SP_LOCK_IN_GRACE_MS } from "@/lib/game/practice";
+import { SCORE_MAX } from "@/lib/game/score";
 import {
   abandonPracticeAction,
   continuePracticeAction,
@@ -25,12 +26,18 @@ import {
   loadPracticeAction,
   submitPracticeGuessAction,
 } from "@/lib/practice/actions";
-import { mapEnlargeHint, timedMissHint } from "@/lib/practice/copy";
+import {
+  formatRevealDistance,
+  mapEnlargeHint,
+  practiceRevealContinueLabel,
+  timedMissHint,
+} from "@/lib/practice/copy";
 import {
   PRACTICE_UNEXPECTED_MESSAGE,
   practiceErrorMessage,
 } from "@/lib/practice/error-copy";
 import type { PlayDto } from "@/lib/practice/types";
+import { cn } from "@/lib/utils";
 
 const GuessMap = dynamic(
   () => import("@/components/map/guess-map").then((mod) => mod.GuessMap),
@@ -319,38 +326,62 @@ export function PracticePlay() {
   }
 
   if (play.phase === "summary") {
+    const bestScore = Math.max(0, ...play.rounds.map((round) => round.score));
     return (
-      <LobbyShell pinned>
-        <StatusLine tone={message ? "danger" : "muted"}>{message}</StatusLine>
-        <p className="text-sm text-muted-foreground">
-          {play.mode === "timed" ? "Timed" : "Casual"}
-        </p>
-        <p className="font-heading text-5xl leading-none">
+      <LobbyShell title="Practice complete" pinned>
+        {play.mode === "timed" ? (
+          <p className="text-sm text-muted-foreground">Timed</p>
+        ) : null}
+        <p className="font-heading text-5xl leading-none tabular-nums">
           {play.total.toLocaleString("en-US")}
           <span className="text-xl text-muted-foreground">
             {" "}
             / {play.totalMax.toLocaleString("en-US")}
           </span>
         </p>
-        <div className="w-full max-w-sm">
-          <div className="grid h-10 grid-cols-[3rem_1fr_1fr] items-center text-center text-xs text-muted-foreground">
-            <span>Round</span>
-            <span>Score</span>
-            <span>Distance</span>
-          </div>
-          <ul>
-            {play.rounds.map((round) => (
-              <li
-                key={round.roundIndex}
-                className="grid h-10 grid-cols-[3rem_1fr_1fr] items-center text-center"
-              >
-                <span>{round.roundIndex}</span>
-                <span>{round.score.toLocaleString("en-US")}</span>
-                <span>{formatHudMeters(round.distanceMeters)}</span>
-              </li>
-            ))}
-          </ul>
+        <div className="w-full max-w-sm overflow-hidden rounded-md border border-amber/40 bg-hud">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="font-heading text-[0.65rem] uppercase tracking-[0.14em] text-foreground/70">
+                <th className="px-3 py-2 text-left font-normal">Round</th>
+                <th className="px-3 py-2 text-right font-normal">Score</th>
+                <th className="px-3 py-2 text-right font-normal">Distance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {play.rounds.map((round) => {
+                const best = bestScore > 0 && round.score === bestScore;
+                return (
+                  <tr
+                    key={round.roundIndex}
+                    className="border-t border-amber/20"
+                  >
+                    <td className="px-3 py-2.5 tabular-nums">
+                      {round.roundIndex}
+                    </td>
+                    <td
+                      className={cn(
+                        "px-3 py-2.5 text-right tabular-nums",
+                        best ? "text-amber" : null,
+                        round.score === 0 ? "text-muted-foreground" : null,
+                      )}
+                    >
+                      {round.score.toLocaleString("en-US")}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-muted-foreground">
+                      {formatHudMeters(round.distanceMeters)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
+        {message ? (
+          <p className="text-center text-sm text-danger" aria-live="polite">
+            {message}
+          </p>
+        ) : null}
         <Button
           type="button"
           className={lobbyCtaClassName}
@@ -399,7 +430,7 @@ export function PracticePlay() {
         </div>
         <div className="w-24 text-right">
           <p className="font-heading text-[0.65rem] leading-none uppercase tracking-[0.14em] text-foreground/70">
-            Score
+            Total
           </p>
           <p className="mt-1 font-heading text-xl leading-tight tabular-nums whitespace-nowrap text-foreground">
             {play.total.toLocaleString("en-US")}
@@ -431,6 +462,11 @@ export function PracticePlay() {
         truth={truthPoint}
         interactive={mapInteractive}
         expanded={expanded}
+        className={
+          guessing
+            ? undefined
+            : "h-[min(38rem,calc(100%-5.75rem))] w-[min(40rem,calc(100%-1.5rem))] sm:w-[min(40rem,58vw)]"
+        }
         onGuess={placePin}
         onPointerEnter={
           fineHover && guessing ? () => setHovered(true) : undefined
@@ -456,11 +492,18 @@ export function PracticePlay() {
             ) : null
           ) : (
             <>
-              <p className="text-center font-heading text-sm leading-5">
-                {play.score.toLocaleString("en-US")}
-                {" · "}
-                {formatHudMeters(play.distanceMeters)}
-              </p>
+              <div className="px-1 pt-0.5 text-center">
+                <p className="font-heading text-2xl leading-none tabular-nums">
+                  {play.score.toLocaleString("en-US")}
+                  <span className="text-base text-muted-foreground">
+                    {" "}
+                    / {SCORE_MAX.toLocaleString("en-US")}
+                  </span>
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {formatRevealDistance(play.distanceMeters)}
+                </p>
+              </div>
               {missHint ? (
                 <p className="text-center text-xs text-danger">{missHint}</p>
               ) : null}
@@ -470,7 +513,7 @@ export function PracticePlay() {
                 disabled={pending}
                 onClick={() => void continueRun()}
               >
-                Done
+                {practiceRevealContinueLabel(play.roundIndex, play.roundCount)}
               </Button>
             </>
           )

@@ -11,3 +11,15 @@ export function timedMissHint(input: {
 export function mapEnlargeHint(finePointer: boolean): string {
   return finePointer ? "M to enlarge" : "Tap to enlarge";
 }
+
+export function practiceRevealContinueLabel(
+  roundIndex: number,
+  roundCount: number,
+): string {
+  return roundIndex >= roundCount ? "See results" : "Next round";
+}
+
+export function formatRevealDistance(meters: number | null): string {
+  if (meters === null) return "—";
+  return `${meters.toLocaleString("en-US")} m away`;
+}

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { mapEnlargeHint, timedMissHint } from "./copy";
+import {
+  formatRevealDistance,
+  mapEnlargeHint,
+  practiceRevealContinueLabel,
+  timedMissHint,
+} from "./copy";
 
 describe("timedMissHint", () => {
   it("names a timed miss and stays quiet otherwise", () => {
@@ -16,5 +21,21 @@ describe("mapEnlargeHint", () => {
   it("labels keyboard vs touch enlarge", () => {
     expect(mapEnlargeHint(true)).toBe("M to enlarge");
     expect(mapEnlargeHint(false)).toBe("Tap to enlarge");
+  });
+});
+
+describe("practiceRevealContinueLabel", () => {
+  it("asks for the next round until the last reveal", () => {
+    expect(practiceRevealContinueLabel(1, 5)).toBe("Next round");
+    expect(practiceRevealContinueLabel(4, 5)).toBe("Next round");
+    expect(practiceRevealContinueLabel(5, 5)).toBe("See results");
+  });
+});
+
+describe("formatRevealDistance", () => {
+  it("names the miss distance, and stays blank when there was no pin", () => {
+    expect(formatRevealDistance(412)).toBe("412 m away");
+    expect(formatRevealDistance(1200)).toBe("1,200 m away");
+    expect(formatRevealDistance(null)).toBe("—");
   });
 });
