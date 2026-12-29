@@ -41,7 +41,6 @@ export function ObserverControls({
     (friend) => friend.online && !friend.busy,
   );
   const canAdd = canHost && watchInviteable.length > 0;
-  const only = canAdd && watchInviteable.length === 1 ? watchInviteable[0] : null;
   const hint =
     canHost && !canAdd
       ? openSeatInviteHint({
@@ -153,7 +152,7 @@ export function ObserverControls({
           )}
           {canHost ? (
             <div className="border-t border-amber/20">
-              {adding && canAdd && !only ? (
+              {adding && canAdd ? (
                 <div className="max-h-44 overflow-y-auto py-1">
                   {watchInviteable.map((friend) => (
                     <button
@@ -177,17 +176,9 @@ export function ObserverControls({
                   role="menuitem"
                   className="block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
                   disabled={pending || !canAdd}
-                  onClick={() => {
-                    if (only) {
-                      onInvite(only.id);
-                      return;
-                    }
-                    setAdding(true);
-                  }}
+                  onClick={() => setAdding(true)}
                 >
-                  {only
-                    ? `Add ${only.username}`
-                    : (hint ?? "Add observer")}
+                  {hint ?? "Add observer"}
                 </button>
               )}
             </div>

@@ -436,15 +436,8 @@ function SeatCard({
     : null;
   const [picking, setPicking] = useState(false);
   const name = card.seat.username ?? card.invite?.username ?? null;
-  const only = showInvite && onlineFriends.length === 1 ? onlineFriends[0] : null;
-  const canPick = showInvite && onlineFriends.length > 1;
-  const kicker = you
-    ? "You"
-    : card.invite
-      ? "Invited"
-      : only
-        ? "Invite"
-        : "";
+  const canPick = showInvite && onlineFriends.length > 0;
+  const kicker = you ? "You" : card.invite ? "Invited" : "";
   const heading = name ?? (showInvite ? "Invite" : "Open");
   const kickerClassName = cn(
     "h-4 text-xs tracking-[0.16em] uppercase",
@@ -499,17 +492,7 @@ function SeatCard({
       ) : (
         <div>
           <p className={kickerClassName}>{kicker}</p>
-          {only ? (
-            <button
-              type="button"
-              className={cn(headingClassName, "block max-w-full text-left")}
-              disabled={invitePending}
-              aria-label={`Invite ${only.username}`}
-              onClick={() => onInvite(only.id)}
-            >
-              {only.username}
-            </button>
-          ) : canPick ? (
+          {canPick ? (
             <button
               type="button"
               className={cn(headingClassName, "block max-w-full text-left")}
@@ -567,7 +550,6 @@ export function InviteMenu({
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const only = friends.length === 1 ? friends[0] : null;
   const triggerClass = cn(
     "flex w-full cursor-pointer items-center justify-center gap-1 rounded-md outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
     triggerClassName ? null : "h-8 text-sm",
@@ -595,34 +577,6 @@ export function InviteMenu({
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
-
-  if (only && !keepLabel) {
-    return (
-      <button
-        type="button"
-        className={triggerClass}
-        disabled={pending}
-        aria-label={`Invite ${only.username}`}
-        onClick={() => onInvite(only.id)}
-      >
-        <span className="truncate">Invite {only.username}</span>
-      </button>
-    );
-  }
-
-  if (only && keepLabel) {
-    return (
-      <button
-        type="button"
-        className={triggerClass}
-        disabled={pending}
-        aria-label={`Invite ${only.username} to watch`}
-        onClick={() => onInvite(only.id)}
-      >
-        {label}
-      </button>
-    );
-  }
 
   return (
     <div ref={rootRef} className={cn("relative w-full", rootClassName ?? "h-8")}>
