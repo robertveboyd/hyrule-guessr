@@ -21,6 +21,16 @@ function permutationCount(n: number, k: number): bigint {
   return count;
 }
 
+function seedIndex(seed: string): bigint {
+  let index = BigInt(0);
+  for (const char of seed) {
+    index =
+      index * BigInt(PRACTICE_SEED_ALPHABET.length) +
+      BigInt(PRACTICE_SEED_ALPHABET.indexOf(char));
+  }
+  return index;
+}
+
 function indexToSeed(index: bigint): string {
   let rest = index;
   let seed = "";
@@ -52,7 +62,15 @@ describe("encodePracticeSeed and decodePracticeSeed", () => {
     const seed = encodePracticeSeed([1, 2, 3, 4, 5]);
     expect(seed).toHaveLength(PRACTICE_SEED_LENGTH);
     expect(decodePracticeSeed(seed)).toEqual([1, 2, 3, 4, 5]);
-    expect(decodePracticeSeed("0000000000000000")).toEqual([1, 2, 3, 4, 5]);
+    expect(seed).not.toBe("0000000000000000");
+  });
+
+  it("does not give neighboring image lists neighboring seeds", () => {
+    const first = encodePracticeSeed([1, 2, 3, 4, 5]);
+    const second = encodePracticeSeed([1, 2, 3, 4, 6]);
+    expect(second).not.toBe(first);
+    expect(seedIndex(second) - seedIndex(first)).not.toBe(BigInt(1));
+    expect(seedIndex(second) - seedIndex(first)).not.toBe(BigInt(-1));
   });
 
   it("round-trips a later ordered list", () => {

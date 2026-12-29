@@ -41,12 +41,16 @@ export function decodePracticeSeed(input: string): number[] {
   if (index >= VALID_SEED_COUNT) {
     throw new PracticeSeedError("Practice seed is not valid.");
   }
-  return unrankPermutation(index, CATALOG_INDEX_MAX, SP_ROUND_COUNT);
+  return unrankPermutation(
+    unscrambleRank(index),
+    CATALOG_INDEX_MAX,
+    SP_ROUND_COUNT,
+  );
 }
 
 export function encodePracticeSeed(rawIds: readonly number[]): string {
   assertCatalogIds(rawIds, CATALOG_INDEX_MAX);
-  return indexToSeed(rankPermutation(rawIds, CATALOG_INDEX_MAX));
+  return indexToSeed(scrambleRank(rankPermutation(rawIds, CATALOG_INDEX_MAX)));
 }
 
 export function catalogIdsFromSeed(
@@ -175,6 +179,78 @@ function rankPermutation(ids: readonly number[], universe: number): bigint {
     remaining.splice(choice, 1);
   }
   return index;
+}
+
+const RANK_HALF_BITS = BigInt(42);
+const RANK_HALF_MASK = (BigInt(1) << RANK_HALF_BITS) - BigInt(1);
+const RANK_ROUNDS = 8;
+const RANK_ROUND_KEYS = [
+  BigInt(0x2f1e4a7c91b),
+  BigInt(0x19c6d0e583a),
+  BigInt(0x3a70b14f2c6),
+  BigInt(0x0d84e9a17f3),
+  BigInt(0x36b5c208e4d),
+  BigInt(0x14f93a6d0b8),
+  BigInt(0x2c18e7b4590),
+  BigInt(0x07e4d1a93c5),
+] as const;
+const RANK_CYCLE_LIMIT = 10_000;
+
+function scrambleRank(rank: bigint): bigint {
+  return cycleWalk(rank, feistelEncrypt);
+}
+
+function unscrambleRank(rank: bigint): bigint {
+  return cycleWalk(rank, feistelDecrypt);
+}
+
+function cycleWalk(
+  value: bigint,
+  step: (input: bigint) => bigint,
+): bigint {
+  let next = value;
+  for (let i = 0; i < RANK_CYCLE_LIMIT; i++) {
+    next = step(next);
+    if (next < VALID_SEED_COUNT) return next;
+  }
+  throw new PracticeSeedError("Practice seed is not valid.");
+}
+
+function feistelEncrypt(value: bigint): bigint {
+  let left = value >> RANK_HALF_BITS;
+  let right = value & RANK_HALF_MASK;
+  for (let round = 0; round < RANK_ROUNDS; round++) {
+    const nextLeft = right;
+    const nextRight = left ^ roundFn(right, round);
+    left = nextLeft;
+    right = nextRight;
+  }
+  return (left << RANK_HALF_BITS) | right;
+}
+
+function feistelDecrypt(value: bigint): bigint {
+  let left = value >> RANK_HALF_BITS;
+  let right = value & RANK_HALF_MASK;
+  for (let round = RANK_ROUNDS - 1; round >= 0; round--) {
+    const prevRight = left;
+    const prevLeft = right ^ roundFn(left, round);
+    left = prevLeft;
+    right = prevRight;
+  }
+  return (left << RANK_HALF_BITS) | right;
+}
+
+function roundFn(value: bigint, round: number): bigint {
+  const key = RANK_ROUND_KEYS[round];
+  if (key === undefined) {
+    throw new PracticeSeedError("Practice seed is not valid.");
+  }
+  let mixed = (value ^ key) & RANK_HALF_MASK;
+  mixed = (mixed * BigInt(0x1d872b41) + BigInt(0x3c6ef35f)) & RANK_HALF_MASK;
+  mixed ^= mixed >> BigInt(21);
+  mixed = (mixed * BigInt(0x27d4eb2d)) & RANK_HALF_MASK;
+  mixed ^= mixed >> BigInt(15);
+  return mixed & RANK_HALF_MASK;
 }
 
 function seedToIndex(seed: string): bigint {
