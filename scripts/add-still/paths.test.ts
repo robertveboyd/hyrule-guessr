@@ -4,8 +4,25 @@ import path from "node:path";
 import {
   blobStillPathname,
   catalogImageUrl,
+  catalogIndexFromFile,
   normalizeImageExt,
 } from "./paths";
+
+describe("catalogIndexFromFile", () => {
+  it("reads the 5-digit catalog number from the filename", () => {
+    expect(catalogIndexFromFile("public/catalog/00001.jpg")).toBe(1);
+    expect(catalogIndexFromFile("00006.PNG")).toBe(6);
+  });
+
+  it("rejects names that are not sequential catalog files", () => {
+    expect(() => catalogIndexFromFile("kakariko.jpg")).toThrow(
+      "Still filename must be 00001.jpg, 00002.jpg, and so on.",
+    );
+    expect(() => catalogIndexFromFile("00000.jpg")).toThrow(
+      "Catalog index must be between 1 and 95538.",
+    );
+  });
+});
 
 describe("catalogImageUrl", () => {
   const root = path.join("/repo", "public", "catalog");

@@ -54,6 +54,7 @@ describe("existingStillAction", () => {
 describe("formatAddStillLog", () => {
   const still = {
     id: "11111111-1111-4111-8111-111111111111",
+    catalogIndex: 1,
     imageUrl: "/catalog/00001.jpg",
     x: -1023,
     z: 1796,

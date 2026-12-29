@@ -1,4 +1,10 @@
-export { stills, StillsUnique } from "./stills";
+export {
+  CATALOG_INDEX_MAX,
+  CATALOG_INDEX_MIN,
+  stills,
+  StillsCheck,
+  StillsUnique,
+} from "./stills";
 export { users, UsersUnique } from "./users";
 export {
   FriendshipsCheck,

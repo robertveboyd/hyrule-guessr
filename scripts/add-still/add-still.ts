@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { BlobServiceRateLimited, put } from "@vercel/blob";
-import { eq } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { z } from "zod";
 
@@ -19,6 +19,7 @@ import {
   PUBLIC_CATALOG_DIR,
   blobStillPathname,
   catalogImageUrl,
+  catalogIndexFromFile,
   contentTypeForExt,
   isAllowedImageFile,
   normalizeImageExt,
@@ -46,6 +47,7 @@ export type AddStillOutcome = "created" | "skipped" | "updated";
 
 export type AddStillResult = {
   id: string;
+  catalogIndex: number;
   imageUrl: string;
   x: number;
   z: number;
@@ -56,6 +58,7 @@ type Db = ReturnType<typeof drizzle>;
 
 type StoredStill = {
   id: string;
+  catalogIndex: number;
   imageUrl: string;
   x: number;
   z: number;
@@ -63,6 +66,7 @@ type StoredStill = {
 
 const stillReturning = {
   id: stills.id,
+  catalogIndex: stills.catalogIndex,
   imageUrl: stills.imageUrl,
   x: stills.x,
   z: stills.z,
@@ -154,13 +158,14 @@ export function formatAddStillLog(
   dest: "dev" | "prod",
 ): string {
   const where = `(x ${still.x}, z ${still.z}) [${dest}]`;
+  const label = `${String(still.catalogIndex).padStart(5, "0")} ${still.id} ${still.imageUrl}`;
   if (still.outcome === "skipped") {
-    return `Skipped still ${still.id} ${still.imageUrl} ${where} (same image).`;
+    return `Skipped still ${label} ${where} (same image).`;
   }
   if (still.outcome === "updated") {
-    return `Updated still ${still.id} ${still.imageUrl} ${where} (same image, new coordinates).`;
+    return `Updated still ${label} ${where} (same image, new coordinates).`;
   }
-  return `Created still ${still.id} ${still.imageUrl} ${where}.`;
+  return `Created still ${label} ${where}.`;
 }
 
 function inMainField(x: number, z: number) {
@@ -228,6 +233,32 @@ async function stillByHash(db: Db, contentHash: string) {
   return existing;
 }
 
+async function stillByCatalogIndex(db: Db, catalogIndex: number) {
+  const [existing] = await db
+    .select(stillReturning)
+    .from(stills)
+    .where(eq(stills.catalogIndex, catalogIndex))
+    .limit(1);
+  return existing;
+}
+
+async function nextCatalogIndex(db: Db) {
+  const [row] = await db
+    .select({ maxIndex: max(stills.catalogIndex) })
+    .from(stills);
+  return (row?.maxIndex ?? 0) + 1;
+}
+
+function assertCatalogIndexAvailable(
+  catalogIndex: number,
+  taken: StoredStill | undefined,
+) {
+  if (!taken) return;
+  throw new Error(
+    `Catalog index ${String(catalogIndex).padStart(5, "0")} is already used by a different still (${taken.id}).`,
+  );
+}
+
 async function applyExisting(
   db: Db,
   existing: StoredStill,
@@ -268,11 +299,26 @@ export async function addStill(
     throw new Error(`${input.file} must be a .jpg or .png file.`);
   }
 
+  const catalogIndex = catalogIndexFromFile(file);
   const body = await readFile(file);
   const contentHash = hashStillBytes(body);
   const existing = await stillByHash(db, contentHash);
   if (existing) {
+    if (existing.catalogIndex !== catalogIndex) {
+      throw new Error(
+        `This image is already catalog ${String(existing.catalogIndex).padStart(5, "0")}, not ${String(catalogIndex).padStart(5, "0")}.`,
+      );
+    }
     return applyExisting(db, existing, input);
+  }
+
+  const taken = await stillByCatalogIndex(db, catalogIndex);
+  assertCatalogIndexAvailable(catalogIndex, taken);
+  const expectedIndex = await nextCatalogIndex(db);
+  if (catalogIndex !== expectedIndex) {
+    throw new Error(
+      `Add stills in order. Next catalog index is ${String(expectedIndex).padStart(5, "0")}.`,
+    );
   }
 
   const id = randomUUID();
@@ -296,7 +342,14 @@ export async function addStill(
   try {
     const [created] = await db
       .insert(stills)
-      .values({ id, imageUrl, contentHash, x: input.x, z: input.z })
+      .values({
+        id,
+        catalogIndex,
+        imageUrl,
+        contentHash,
+        x: input.x,
+        z: input.z,
+      })
       .returning(stillReturning);
     return { ...requireStill(created, "Insert"), outcome: "created" };
   } catch (error) {
@@ -306,6 +359,11 @@ export async function addStill(
       if (raced) {
         return applyExisting(db, raced, input);
       }
+    }
+    if (pg.code === PgCode.UniqueViolation && pg.constraint === StillsUnique.catalogIndex) {
+      throw new Error(
+        `Catalog index ${String(catalogIndex).padStart(5, "0")} is already used.`,
+      );
     }
     throw error;
   }

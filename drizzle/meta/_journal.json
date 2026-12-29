@@ -71,6 +71,20 @@
       "when": 1798481606856,
       "tag": "0009_tan_network",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798558808952,
+      "tag": "0010_motionless_lady_bullseye",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798558900000,
+      "tag": "0011_stills_catalog_index_required",
+      "breakpoints": true
     }
   ]
 }
