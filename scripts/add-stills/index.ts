@@ -14,6 +14,7 @@ import {
   stillsJsonSchema,
 } from "../add-still/add-still";
 import { parseFlags, parseWithZod } from "../lib/parse-flags";
+import { catalogIndexBound, selectStillsInRange } from "./select-stills";
 
 loadEnv({ path: ".env.local", quiet: true });
 
@@ -21,6 +22,8 @@ const flags = parseFlags(
   {
     dev: { type: "boolean", default: false },
     from: { type: "string" },
+    first: { type: "string" },
+    last: { type: "string" },
     token: { type: "string" },
     "database-url": { type: "string" },
   },
@@ -30,6 +33,8 @@ const flags = parseFlags(
       from: z
         .string({ error: "Pass --from with a JSON file." })
         .min(1, { error: "Pass --from with a JSON file." }),
+      first: z.string().optional(),
+      last: z.string().optional(),
       token: z.string().optional(),
       "database-url": z.string().optional(),
     })
@@ -47,7 +52,10 @@ async function main() {
     }
     throw new Error(`${flags.from} is not valid JSON.`);
   }
-  const entries = parseWithZod(stillsJsonSchema, parsed);
+  const entries = selectStillsInRange(parseWithZod(stillsJsonSchema, parsed), {
+    first: catalogIndexBound(flags.first),
+    last: catalogIndexBound(flags.last),
+  });
 
   const { target, databaseUrl } = resolveTarget(flags);
   const sqlClient = postgres(databaseUrl, { max: 1 });

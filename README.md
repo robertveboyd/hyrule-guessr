@@ -42,11 +42,12 @@ Operator stills (gitignored `public/catalog/`; do not commit). Use `/map` in `pn
 ```bash
 pnpm catalog:add -- --dev --file public/catalog/00001.jpg --x -1023 --z 1796
 pnpm catalog:add-stills -- --dev --from scripts/add-stills/stills.json
+pnpm catalog:add-stills -- --dev --from scripts/add-stills/stills.json --first 7 --last 12
 pnpm catalog:add-stills -- --from scripts/add-stills/stills.json \
   --database-url 'postgresql://…' --token 'vercel_blob_rw_…'
 ```
 
-`--dev` inserts `/catalog/…` into local Docker. Without `--dev`, files are uploaded to Blob and inserted into the given database. The JPEG bytes are hashed (SHA-256); a re-run of the same files skips the upload and insert. If only `x`/`z` changed, the existing row is updated. `stills.json` is gitignored (coordinates); see `stills.example.json` for the shape.
+`--dev` inserts `/catalog/…` into local Docker. Without `--dev`, files are uploaded to Blob and inserted into the given database. The JPEG bytes are hashed (SHA-256); a re-run of the same files skips the upload and insert. If only `x`/`z` changed, the existing row is updated. `--first` and `--last` are optional inclusive catalog numbers from the filenames (`00007.jpg` is 7); omit either end to run from the start or through the rest of the file. `stills.json` is gitignored (coordinates); see `stills.example.json` for the shape.
 
 ```bash
 pnpm test
