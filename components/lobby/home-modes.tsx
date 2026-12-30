@@ -26,15 +26,12 @@ export function HomeFrame({
     <div className="relative flex min-h-full flex-1 flex-col px-4 pt-16 pb-20 sm:px-6">
       <AccountMenu />
       <h1 className="sr-only">Hyrule Guessr</h1>
-      {status ? (
-        <div className="flex justify-center">
-          <StatusLine tone={statusTone}>{status}</StatusLine>
-        </div>
-      ) : null}
+      <div className="flex justify-center">
+        <StatusLine tone={statusTone}>{status}</StatusLine>
+      </div>
       <div
         className={cn(
-          "mx-auto flex w-full max-w-5xl",
-          status ? "mt-2" : null,
+          "mx-auto mt-2 flex w-full max-w-5xl",
           plain
             ? "justify-center"
             : "flex-1 flex-col gap-3 lg:flex-row lg:gap-4",
@@ -69,7 +66,7 @@ export function ModePanel({
 }) {
   const inactive = disabled || locked;
   const className = cn(
-    "group relative flex min-h-52 flex-1 flex-col overflow-hidden rounded-xl border border-amber/40 text-left shadow-[0_12px_40px_rgb(0_0_0_/_.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber lg:min-h-[26rem]",
+    "group relative flex min-h-52 flex-[1_1_0px] flex-col overflow-hidden rounded-xl border border-amber/40 text-left shadow-[0_12px_40px_rgb(0_0_0_/_.35)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber lg:min-h-[26rem]",
     disabled && "cursor-not-allowed opacity-60",
     locked && "cursor-default",
     !inactive && "cursor-pointer hover:border-amber",
