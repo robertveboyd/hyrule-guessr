@@ -16,7 +16,7 @@ import { scoreGuess } from "@/lib/game/score";
 
 import { catalogSizeFromIndexes } from "./catalog-size";
 import { toClosedRoundDto, toOpenRoundDto, toSummaryDto } from "./dto";
-import { PracticeSeedError } from "./seed";
+import { PracticeSeedError, seedFromCatalogIds } from "./seed";
 import { stillsForPracticeSeed } from "./seeded-stills";
 import { isFiniteGuess, submitDecision } from "./submit-decision";
 import type { PlayDto, PracticeHomeDto } from "./types";
@@ -44,7 +44,7 @@ type RoundWithStill = {
   distanceMeters: number | null;
   lockedAt: Date | null;
   endsAt: Date | null;
-  still: { imageUrl: string; x: number; z: number };
+  still: { catalogIndex: number; imageUrl: string; x: number; z: number };
 };
 
 type RunWithRounds = {
@@ -104,7 +104,23 @@ function scoredTotal(run: RunWithRounds): number {
   return run.rounds.reduce((sum, row) => sum + (row.score ?? 0), 0);
 }
 
-function toPlay(run: RunWithRounds, round: RoundWithStill): PlayDto {
+async function seedForRun(run: RunWithRounds): Promise<string> {
+  const catalog = await db
+    .select({ catalogIndex: stills.catalogIndex })
+    .from(stills);
+  const catalogSize = catalogSizeFromIndexes(
+    catalog.map((row) => row.catalogIndex),
+  );
+  return seedFromCatalogIds(
+    run.rounds.map((row) => row.still.catalogIndex),
+    catalogSize,
+  );
+}
+
+async function toPlay(
+  run: RunWithRounds,
+  round: RoundWithStill,
+): Promise<PlayDto> {
   if (run.inSummary) {
     return toSummaryDto({
       runId: run.id,
@@ -114,6 +130,7 @@ function toPlay(run: RunWithRounds, round: RoundWithStill): PlayDto {
         score: row.score ?? 0,
         distanceMeters: row.distanceMeters,
       })),
+      seed: await seedForRun(run),
     });
   }
   const total = scoredTotal(run);
@@ -182,7 +199,7 @@ export async function getPracticeHome(userId: string): Promise<PracticeHomeDto> 
 
 export async function loadPractice(userId: string): Promise<PlayDto> {
   const withTimeout = await applyTimeoutIfNeeded(await requireRun(userId));
-  return toPlay(withTimeout, currentRound(withTimeout));
+  return await toPlay(withTimeout, currentRound(withTimeout));
 }
 
 export async function startPractice(
@@ -202,7 +219,7 @@ export async function startPractice(
   }
 
   const run = await requireRun(userId);
-  return toPlay(run, currentRound(run));
+  return await toPlay(run, currentRound(run));
 }
 
 async function pickRandomStills(): Promise<{ id: string }[]> {
@@ -276,7 +293,7 @@ export async function submitPracticeGuess(
     throw new PracticeEngineError("invalid-guess");
   }
   const run = await requireRun(userId);
-  if (run.inSummary) return toPlay(run, currentRound(run));
+  if (run.inSummary) return await toPlay(run, currentRound(run));
 
   const round = currentRound(run);
   const decision = submitDecision({
@@ -287,13 +304,13 @@ export async function submitPracticeGuess(
   });
 
   if (decision === "already-scored") {
-    return toPlay(run, round);
+    return await toPlay(run, round);
   }
 
   if (decision === "timeout-zero") {
     await scoreRoundZero(round.id);
     const reloaded = await requireRun(userId);
-    return toPlay(reloaded, currentRound(reloaded));
+    return await toPlay(reloaded, currentRound(reloaded));
   }
 
   const guess = clampToMainField({ x, z });
@@ -311,7 +328,7 @@ export async function submitPracticeGuess(
     .where(and(eq(spRounds.id, round.id), sql`${spRounds.score} is null`));
 
   const reloaded = await requireRun(userId);
-  return toPlay(reloaded, currentRound(reloaded));
+  return await toPlay(reloaded, currentRound(reloaded));
 }
 
 export async function continuePractice(userId: string): Promise<PlayDto> {
@@ -324,10 +341,10 @@ export async function continuePractice(userId: string): Promise<PlayDto> {
     throw new PracticeEngineError("must-lock-in");
   }
   if (!scoredBefore) {
-    return toPlay(withTimeout, round);
+    return await toPlay(withTimeout, round);
   }
   if (withTimeout.inSummary) {
-    return toPlay(withTimeout, round);
+    return await toPlay(withTimeout, round);
   }
   if (withTimeout.currentRoundIndex >= SP_ROUND_COUNT) {
     await db
@@ -341,7 +358,7 @@ export async function continuePractice(userId: string): Promise<PlayDto> {
         ),
       );
     const reloaded = await requireRun(userId);
-    return toPlay(reloaded, currentRound(reloaded));
+    return await toPlay(reloaded, currentRound(reloaded));
   }
 
   const nextIndex = withTimeout.currentRoundIndex + 1;
@@ -373,7 +390,7 @@ export async function continuePractice(userId: string): Promise<PlayDto> {
   });
 
   const reloaded = await requireRun(userId);
-  return toPlay(reloaded, currentRound(reloaded));
+  return await toPlay(reloaded, currentRound(reloaded));
 }
 
 export async function abandonPractice(userId: string): Promise<void> {

@@ -50,6 +50,7 @@ export type SummaryDto = {
   rounds: SummaryRoundDto[];
   total: number;
   totalMax: number;
+  seed: string;
 };
 
 export type PlayDto = OpenRoundDto | ClosedRoundDto | SummaryDto;

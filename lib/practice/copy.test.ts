@@ -4,6 +4,7 @@ import {
   formatRevealDistance,
   mapEnlargeHint,
   PRACTICE_SEED_OPEN,
+  PRACTICE_SEED_SUMMARY,
   PRACTICE_SEED_TITLE,
   practiceRevealContinueLabel,
   timedMissHint,
@@ -38,6 +39,7 @@ describe("practice seed copy", () => {
   it("names the hidden seed control and modal", () => {
     expect(PRACTICE_SEED_OPEN).toBe("Enter practice seed");
     expect(PRACTICE_SEED_TITLE).toBe("Seed");
+    expect(PRACTICE_SEED_SUMMARY).toBe("Practice seed");
   });
 });
 

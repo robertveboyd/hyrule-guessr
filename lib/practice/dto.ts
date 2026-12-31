@@ -59,6 +59,7 @@ export function toSummaryDto(input: {
   runId: string;
   mode: SpRunMode;
   rounds: { roundIndex: number; score: number; distanceMeters: number | null }[];
+  seed: string;
 }): SummaryDto {
   return {
     phase: "summary",
@@ -67,6 +68,7 @@ export function toSummaryDto(input: {
     rounds: input.rounds,
     total: input.rounds.reduce((sum, round) => sum + round.score, 0),
     totalMax: SP_SCORE_TOTAL_MAX,
+    seed: input.seed,
   };
 }
 

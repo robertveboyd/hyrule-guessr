@@ -20,6 +20,7 @@ export function practiceRevealContinueLabel(
 }
 
 export const PRACTICE_SEED_TITLE = "Seed";
+export const PRACTICE_SEED_SUMMARY = "Practice seed";
 export const PRACTICE_SEED_START = "Start";
 export const PRACTICE_SEED_CANCEL = "Cancel";
 export const PRACTICE_SEED_OPEN = "Enter practice seed";

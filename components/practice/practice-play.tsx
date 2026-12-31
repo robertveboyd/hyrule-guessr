@@ -13,6 +13,7 @@ import {
 import { StillFrame } from "@/components/practice/still-frame";
 import { LeaveMenu } from "@/components/practice/leave-menu";
 import { RoundTimer } from "@/components/practice/round-timer";
+import { SeedIcon } from "@/components/practice/seed-icon";
 import { Button } from "@/components/ui/button";
 import { sendToLogin } from "@/lib/auth/send-to-login";
 import { readSessionId } from "@/lib/auth/session-storage";
@@ -29,6 +30,7 @@ import {
 import {
   formatRevealDistance,
   mapEnlargeHint,
+  PRACTICE_SEED_SUMMARY,
   practiceRevealContinueLabel,
   timedMissHint,
 } from "@/lib/practice/copy";
@@ -377,6 +379,13 @@ export function PracticePlay() {
             </tbody>
           </table>
         </div>
+        <p
+          className="flex items-center gap-2 font-heading text-sm tracking-[0.14em] text-[#e0b33a]"
+          aria-label={`${PRACTICE_SEED_SUMMARY} ${play.seed}`}
+        >
+          <SeedIcon className="size-6" />
+          <span className="tabular-nums tracking-[0.18em]">{play.seed}</span>
+        </p>
         {message ? (
           <p className="text-center text-sm text-danger" aria-live="polite">
             {message}

@@ -65,9 +65,11 @@ describe("toSummaryDto", () => {
         { roundIndex: 4, score: 2000, distanceMeters: 1800 },
         { roundIndex: 5, score: 2500, distanceMeters: 1400 },
       ],
+      seed: "ABCDEFGH12345678",
     });
     expect(dto.total).toBe(10500);
     expect(dto.totalMax).toBe(25000);
+    expect(dto.seed).toBe("ABCDEFGH12345678");
     expect(dto).not.toHaveProperty("truth");
     expect(playHasCoordinates(dto)).toBe(false);
   });
